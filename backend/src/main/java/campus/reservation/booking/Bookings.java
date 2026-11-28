@@ -29,6 +29,7 @@ public class Bookings implements IReservationState {
         return a;
     }
     record Slot(LocalDateTime start,LocalDateTime end) {
+        LocalDateTime deadline() { return end.isBefore(start.plusMinutes(15)) ? end : start.plusMinutes(15); }
         static Slot of(OffsetDateTime from,OffsetDateTime to) {
             if(from==null || to==null) throw bad("请选择起止时刻");
             var start=from.atZoneSameInstant(ZONE).toLocalDateTime();
@@ -79,7 +80,7 @@ public class Bookings implements IReservationState {
         if(!db.queryForList("SELECT id FROM reservation WHERE seat_id=?"+overlap,seat,t.end,t.start).isEmpty())
             throw conflict("SEAT_CONFLICT","座位刚被预约，请重新选择");
         db.update("INSERT INTO reservation(reservation_no,user_id,seat_id,start_at,end_at,checkin_deadline) VALUES (?,?,?,?,?,?)",
-            UUID.randomUUID().toString(),a.userId(),seat,t.start,t.end,t.start.plusMinutes(15));
+            UUID.randomUUID().toString(),a.userId(),seat,t.start,t.end,t.deadline());
         long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
         audit.record(a,"CREATE","reservation",id,"创建预约");
         return one(id);
@@ -124,4 +125,5 @@ public class Bookings implements IReservationState {
             throw conflict("STATE_CONFLICT","预约状态已变化，请刷新");
     }
 }
+
 
