@@ -12,5 +12,12 @@ export const router = createRouter({
 })
 
 if (!router.getRoutes().some(route => route.path === '/')) {
-  router.addRoute({ path: '/', redirect: '/status' })
+  router.addRoute({ path: '/', redirect: '/me' })
 }
+
+router.beforeEach(to => {
+  if (['/status', '/login', '/register'].includes(to.path)) return true
+  if (!sessionStorage.getItem('rms.token')) return '/login'
+  if (to.meta.role && to.meta.role !== sessionStorage.getItem('rms.role')) return '/me'
+  return true
+})

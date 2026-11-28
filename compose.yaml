@@ -21,6 +21,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/reservation?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8
+      RMS_JWT_SECRET: ${RMS_JWT_SECRET:?set RMS_JWT_SECRET}
       SPRING_DATASOURCE_USERNAME: reservation
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       TZ: Asia/Shanghai

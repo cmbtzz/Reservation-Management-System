@@ -7,7 +7,8 @@ interface Envelope<T> {
 
 export function setSessionToken(token: string | null) {
   if (token) sessionStorage.setItem('rms.token', token)
-  else sessionStorage.removeItem('rms.token')
+  else { sessionStorage.removeItem('rms.token'); sessionStorage.removeItem('rms.role') }
+  window.dispatchEvent(new Event('rms-session'))
 }
 
 export class ApiError extends Error {

@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class HttpContractTest {
     @Autowired MockMvc mvc;
     @MockitoBean JdbcTemplate database;
+    @MockitoBean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;
 
     @Test
     void healthIncludesTraceId() throws Exception {
