@@ -2,7 +2,13 @@
 
 本地需要 Docker Compose v2、Bash 和 OpenSSL。从仓库根目录运行 `bash deploy/start-local.sh`，首次运行会生成本地数据库密码与自签名证书。Windows 可用 Git Bash，运行前设置 `export MSYS_NO_PATHCONV=1`。打开 https://localhost:8443 查看页面，使用 /api/v1/health 检查连接。用 `docker compose down` 停止，数据库保存在命名卷。
 
-架构基线提供可启动环境；业务按三个模块交付。开发账号和两座统计样本见 [演示数据](deploy/demo/README.md)。接口、入参、角色和返回字段见 [OpenAPI](contracts/openapi.json)。[详细设计](docs/实验三_校园自习室预约管理系统详细设计说明_第四组.docx) 包含业务流程与验收边界。
+学生可在浏览器中注册、预约、签到签退和申诉。管理员可维护场地、核验签到、复核违约并导出统计。首次启动后在仓库根目录用 Bash 运行以下命令装载本地演示账号和场地。请等待健康接口返回 UP。
+
+```sh
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' < deploy/demo/seed.sql
+```
+
+开发账号和两座统计样本见 [演示数据](deploy/demo/README.md)。接口、入参、角色和返回字段见 [OpenAPI](contracts/openapi.json)。[详细设计](docs/实验三_校园自习室预约管理系统详细设计说明_第四组.docx) 包含业务流程与验收边界。
 
 ## 并行开发
 
@@ -19,3 +25,7 @@
 |统计（开发默认）|分子分母按上海时区与查询窗口求交，座位开放规则与可用历史决定分母。签到率按截止已到且未取消的预约统计，归属预约开始日；零分母返回 null。两座样例应得到 0.625 与 0.5。|
 
 C2 合入前按两座样本、跨日边界与第四次违约样本复核这些默认值。AC-01 至 AC-07 分别覆盖按时段查座、并发排重、超时释放、人工签到、撤销重算、移动端流程和统计复算。发布评审另记录查询、预约和签到的 P95，以及并发条件下的成功与冲突数量。
+
+## 集成验收
+
+可复现步骤及本轮实测数据见 [验收记录](tests/acceptance/README.md)。
