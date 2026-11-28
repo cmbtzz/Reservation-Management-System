@@ -43,15 +43,15 @@ class BookingController {
         return ok(bookings.list(true,account,reservationNo,status,page));
     }
     @GetMapping("/admin/venues") ApiResponse<?> inventory(){return ok(venues.inventory());}
-    @PostMapping("/admin/buildings")
+    @PostMapping("/admin/buildings") @ResponseStatus(HttpStatus.CREATED)
     ApiResponse<?> building(@Valid @RequestBody Venues.Building x){return ok(venues.building(null,x));}
     @PutMapping("/admin/buildings/{id}")
     ApiResponse<?> building(@PathVariable long id,@Valid @RequestBody Venues.Building x){return ok(venues.building(id,x));}
-    @PostMapping("/admin/rooms")
+    @PostMapping("/admin/rooms") @ResponseStatus(HttpStatus.CREATED)
     ApiResponse<?> room(@Valid @RequestBody Venues.Room x){return ok(venues.room(null,x));}
     @PutMapping("/admin/rooms/{id}")
     ApiResponse<?> room(@PathVariable long id,@Valid @RequestBody Venues.Room x){return ok(venues.room(id,x));}
-    @PostMapping("/admin/seats")
+    @PostMapping("/admin/seats") @ResponseStatus(HttpStatus.CREATED)
     ApiResponse<?> seat(@Valid @RequestBody Venues.Seat x){return ok(venues.seat(null,x));}
     @PutMapping("/admin/seats/{id}")
     ApiResponse<?> seat(@PathVariable long id,@Valid @RequestBody Venues.Seat x){return ok(venues.seat(id,x));}

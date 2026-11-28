@@ -5,6 +5,8 @@ and docker CLI. Never use a shared database; fixtures deliberately use fixed tes
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import csv as csv_reader
+import io
 import math
 import os
 import subprocess
@@ -70,6 +72,8 @@ def main():
     assert (float(report["reservationRate"]), float(report["checkInRate"])) == (.625, .5), report
     csv = call("GET", "/admin/statistics.csv", admin, params=dates)
     assert csv.ok and "text/csv" in csv.headers["Content-Type"] and len(csv.content) > 20
+    csv_rows = list(csv_reader.reader(io.StringIO(csv.content.decode("utf-8-sig"))))
+    assert ["reservationRate", "0.625"] in csv_rows and ["checkInRate", "0.5"] in csv_rows, csv_rows
     now = datetime.now(TZ)
     start = (now + timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
     period = {"startAt": start.isoformat(), "endAt": (start + timedelta(hours=1)).isoformat()}
