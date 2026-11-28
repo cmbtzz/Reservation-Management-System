@@ -38,7 +38,7 @@ public class Attendance {
         var b=access.lock(id);
         if (!manual && b.user()!=actor.userId()) throw forbidden();
         var now=access.now();
-        if (!"PENDING".equals(b.status()) || now.isBefore(b.start()) || !now.isBefore(b.deadline())) throw conflict("WINDOW_CLOSED","预约状态或时间不允许签到");
+        if (!"PENDING".equals(b.status()) || now.isBefore(b.start()) || !now.isBefore(b.cutoff())) throw conflict("WINDOW_CLOSED","预约状态或时间不允许签到");
         if (manual) {
             if(reason==null || reason.isBlank() || reason.length()>1000) throw invalid("请填写现场核验原因（最多 1000 字）");
         } else {
@@ -65,15 +65,13 @@ public class Attendance {
         var now=access.now();
         if(access.db.update("update check_in set checked_out_at=? where reservation_id=? and checked_out_at is null",now,id)!=1)
             throw conflict("STATE_CONFLICT","缺少有效签到记录");
-        access.db.update("update reservation set released_at=? where id=?",now,id);
         return b.view("COMPLETED");
     }
     @Transactional
     public void expire(long id) {
         var b=access.lock(id);
-        if (!"PENDING".equals(b.status()) || access.now().isBefore(b.deadline())) return;
+        if (!"PENDING".equals(b.status()) || access.now().isBefore(b.cutoff())) return;
         states.updateStatus(id,PENDING,NO_SHOW);
-        access.db.update("update reservation set released_at=? where id=?",b.deadline(),id);
-        access.db.update("insert into violation(reservation_id,occurred_at) values(?,?)",id,b.deadline());
+        access.db.update("insert into violation(reservation_id,occurred_at) values(?,?)",id,b.cutoff());
     }
 }

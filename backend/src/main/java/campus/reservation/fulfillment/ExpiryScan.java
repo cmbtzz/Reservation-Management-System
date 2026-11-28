@@ -15,7 +15,7 @@ class ExpiryScan {
         var cutoff=access.now();
         long cursor=0;
         while(true) {
-            var ids=access.db.queryForList("select id from reservation where status='PENDING' and checkin_deadline<=? and id>? order by id limit 200",Long.class,cutoff,cursor);
+            var ids=access.db.queryForList("select id from reservation where status='PENDING' and least(checkin_deadline,end_at)<=? and id>? order by id limit 200",Long.class,cutoff,cursor);
             for(long id:ids) {
                 try { attendance.expire(id); }
                 catch(RuntimeException e) { LoggerFactory.getLogger(ExpiryScan.class).warn("Expiry failed for reservation {}",id,e); }

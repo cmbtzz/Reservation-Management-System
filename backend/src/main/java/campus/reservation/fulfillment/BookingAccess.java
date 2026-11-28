@@ -27,6 +27,7 @@ class BookingAccess {
     static BusinessException conflict(String code,String msg) { return new BusinessException(HttpStatus.CONFLICT,code,msg); }
     static BusinessException invalid(String msg) { return new BusinessException(HttpStatus.BAD_REQUEST,"INVALID_INPUT",msg); }
     record Booking(long id,long user,long seat,long room,String number,LocalDateTime start,LocalDateTime end,LocalDateTime deadline,String status) {
+        LocalDateTime cutoff() { return deadline.isBefore(end) ? deadline : end; }
         Map<String,Object> view(String state) {
             ZoneId zone=ZoneId.of("Asia/Shanghai");
             return Map.of("id",id,"seatId",seat,"reservationNo",number,"status",state,
