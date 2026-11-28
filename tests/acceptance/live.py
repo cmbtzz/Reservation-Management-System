@@ -15,7 +15,7 @@ import time
 import json
 import requests
 
-BASE = os.environ.get("RMS_TEST_API", "http://127.0.0.1:18080/api/v1")
+BASE = os.environ.get("RMS_TEST_API", "http://127.0.0.1:8080/api/v1")
 CONTAINER = os.environ["RMS_TEST_DB_CONTAINER"]
 TZ = timezone(timedelta(hours=8))
 PASSWORD = "CampusDemo2026!"
