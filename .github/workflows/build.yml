@@ -1,0 +1,17 @@
+name: Architecture baseline
+on: [pull_request, push]
+jobs:
+  clean-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start empty MySQL, API and HTTPS frontend
+        run: bash deploy/start-local.sh
+      - name: Verify migration and health through Nginx
+        run: |
+          curl -kfsS --retry 60 --retry-all-errors --retry-delay 2 https://localhost:8443/api/v1/health | jq -e '.code == "OK" and .data.status == "UP"'
+          curl -kfsS https://localhost:8443/ | grep -q 'id="app"'
+          docker compose exec -T db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -Nse "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1"' | grep -Eq '^[1-9][0-9]*$'
+      - if: failure()
+        run: docker compose logs --tail 120
