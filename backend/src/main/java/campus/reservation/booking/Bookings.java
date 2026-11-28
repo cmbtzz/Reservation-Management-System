@@ -119,7 +119,7 @@ public class Bookings implements IReservationState {
         boolean valid=expected==ReservationStatus.PENDING && Set.of(ReservationStatus.IN_USE,ReservationStatus.CANCELLED,ReservationStatus.NO_SHOW).contains(target)
             || expected==ReservationStatus.IN_USE && target==ReservationStatus.COMPLETED;
         if(!valid || db.update("""
-            UPDATE reservation SET status=?, released_at=CASE WHEN ?='NO_SHOW' THEN checkin_deadline
+            UPDATE reservation SET status=?, released_at=CASE WHEN ?='NO_SHOW' THEN LEAST(end_at,checkin_deadline)
             WHEN ? IN ('COMPLETED','CANCELLED') THEN ? ELSE released_at END WHERE id=? AND status=?
             """,target.name(),target.name(),target.name(),LocalDateTime.now(ZONE),id,expected.name())!=1)
             throw conflict("STATE_CONFLICT","预约状态已变化，请刷新");
