@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: reservation-api
+  jackson:
+    time-zone: Asia/Shanghai
+  flyway:
+    enabled: true
+server:
+  port: 8080
+  error:
+    include-message: never
