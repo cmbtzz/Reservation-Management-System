@@ -10,6 +10,31 @@ docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQ
 
 开发账号和两座统计样本见 [演示数据](deploy/demo/README.md)。接口、入参、角色和返回字段见 [OpenAPI](contracts/openapi.json)。[详细设计](docs/实验三_校园自习室预约管理系统详细设计说明_第四组.docx) 包含业务流程与验收边界。
 
+## 后端接口和运行说明
+
+接口使用 `/api/v1` 前缀。时间戳需带时区。服务端按上海时间计算业务日期。
+
+- 查询房间时可同时传 `startAt` 和 `endAt`。返回的 `openingHours` 是当天开放时段，`openForSlot` 表示开放规则能否覆盖整个查询区间。房间容量按座位总数计算。查座时可重复传 `attributes`，例如 `attributes=靠窗&attributes=电源` 要求两项同时匹配。
+- 管理员更新座位时省略 `attributes` 会保留原标签，传空数组则清空。开放规则支持原来的单条对象，也支持对象数组。每个星期几从指定生效日开始整体替换，同一天可有多个不重叠时段，未提交的星期几保持原样。变更影响有效预约时，HTTP 409 的 `data.affectedReservations` 列出冲突，整批变更回滚。
+- 发码时仅传 `code` 会立即生效，也可同时传 `validFrom` 和 `validUntil` 指定五分钟窗口。签到码按六位数字字符串传递。预约记录会返回签到、签退时刻和签到方式。
+- 自动发码通过管理员的「现场签到 → 选择自习室 → 打开门口签到屏」使用。显示页可提前打开，房间有已开始且尚未截止的待签到预约时自动发码，有效期五分钟。只要仍有预约可签到，保持页面开启即可换码。同一房间统一使用当前码，已安排的手动码仍按原规则使用。
+- `GET /me` 中的 `canReserve` 表示当前学生的信用资格，提交预约时会再次校验。学生在 `GET /violations/{id}/events` 查看本人处理历史，管理员使用 `GET /admin/violations/{id}/events`。复核支持原有的 `CONFIRM`、`SUPPLEMENT` 和 `REVOKE`，也接受设计文档中的 `KEEP` 和 `RETURN_FOR_INFO`。
+- `GET /admin/audit-logs` 支持按对象类型、编号或操作人筛选，每页 50 条。`GET /admin/overview` 返回今天开始的未取消预约数、其中已签到的学生人数、待复核数、各房间使用率和含今天在内的近七天热门时段。当前使用率按正在使用的座位数除以当前开放且非维护的座位数计算。无开放座位时返回 `null`。
+
+### 数据库备份和恢复
+
+Compose 的 `backup` 服务每小时检查一次，在每天首次检查时生成 MySQL 一致性快照，按上海日期保留最近 14 天。文件存放在独立的 `backups` 命名卷。使用 `docker compose logs backup` 查看结果。备份包含账号哈希和业务数据，须限制访问。删除数据卷会同时失去本机备份，请另行保存需要长期留存的副本。
+
+默认保留全部审计记录。需要按 180 天清理时，在本地 `.env` 配置 `RMS_PRUNE_AUDIT=true` 并重新创建备份服务。仅在成功写出新的当日备份后清理超过 180 天的审计日志，不删除预约和违约事件。
+
+在独立的空测试库恢复时，先从 `docker compose exec backup ls /backups` 选择快照，使用 Git Bash 执行以下命令。将日期换为实际快照日期，`RMS_TEST_DB_CONTAINER` 需指向已配置同名空数据库的测试容器。
+
+```sh
+export MSYS_NO_PATHCONV=1
+docker compose exec -T backup gzip -dc /backups/reservation-YYYY-MM-DD.sql.gz |
+  docker exec -i "$RMS_TEST_DB_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"'
+```
+
 ## 并行开发
 
 三个独立 checkout 从架构 PR 合入 dev 的同一 SHA 创建。Zexuan114514/Reservation-Management-System 为推送远端，每个模块独立向 cmbtzz/Reservation-Management-System 的 dev 开 PR。身份模块拥有用户与审计，场地预约拥有开放规则与预约状态，履约运营拥有签到、违约、信用和统计。模块通过 backend 内的 contract 接口协作。跨模块写操作共用调用者事务，锁定顺序为用户、座位、预约，批量座位按主键升序锁定。
