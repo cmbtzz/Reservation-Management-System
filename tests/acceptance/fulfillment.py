@@ -26,9 +26,9 @@ def main():
     sql(f"""
         START TRANSACTION;
         INSERT INTO user_account(id,account,password_hash,name,role)
-          SELECT {uid},'{student_name}',password_hash,'QA student','STUDENT' FROM user_account WHERE id=1;
+          SELECT {uid},'{student_name}',password_hash,'QA student','STUDENT' FROM user_account WHERE account='demo.student';
         INSERT INTO user_account(id,account,password_hash,name,role)
-          SELECT {uid+1},'{admin_name}',password_hash,'QA admin','ADMIN' FROM user_account WHERE id=2;
+          SELECT {uid+1},'{admin_name}',password_hash,'QA admin','ADMIN' FROM user_account WHERE account='demo.admin';
         INSERT INTO study_room(id,building_id,name) VALUES({room},1,'qa-{room}');
         INSERT INTO seat(id,room_id,seat_no) VALUES({seat},{room},'Q1');
         INSERT INTO opening_rule(room_id,weekday,start_time,end_time,valid_from)

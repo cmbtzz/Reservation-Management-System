@@ -82,7 +82,7 @@ def main():
     same_seat = burst("two students, same seat", 2, lambda i: book((student,peer)[i], 1), 3, (201,409))
     assert same_seat[201]["count"] == 1
     winner = int(sql("SELECT user_id FROM reservation WHERE status='PENDING' AND seat_id=1"))
-    winner_token = student if winner == 1 else peer
+    winner_token = student if winner == int(sql("SELECT id FROM user_account WHERE account='demo.student'")) else peer
     rid = sql("SELECT id FROM reservation WHERE status='PENDING' AND seat_id=1")
     ok(call("POST", f"/reservations/{rid}/cancel", winner_token))
     same_user = burst("one student, two seats", 2, lambda i: book(student, i+1), 3, (201,409))
@@ -94,7 +94,7 @@ def main():
     sql("INSERT INTO seat_availability_period(seat_id,available_from) SELECT id,CURRENT_DATE FROM seat WHERE id>=10000;")
     sql("INSERT INTO opening_rule(room_id,weekday,start_time,end_time,valid_from) SELECT 9000,weekday,'00:00','23:59',CURRENT_DATE FROM opening_rule WHERE room_id=1 AND valid_until IS NULL;")
     values = ",".join(f"({20000+i},'perf.{i}',@h,'P{i}','STUDENT')" for i in range(300))
-    sql("SET @h=(SELECT password_hash FROM user_account WHERE id=1); INSERT INTO user_account(id,account,password_hash,name,role) VALUES "+values)
+    sql("SET @h=(SELECT password_hash FROM user_account WHERE account='demo.student'); INSERT INTO user_account(id,account,password_hash,name,role) VALUES "+values)
     with ThreadPoolExecutor(max_workers=12) as pool:
         tokens = list(pool.map(lambda i: login(f"perf.{i}"), range(300)))
     assert len(ok(call("GET","/rooms/1/seats", tokens[0], params=period))) == 60
