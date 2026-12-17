@@ -18,6 +18,14 @@ class OperationsController {
     ApiResponse<?> mine(HttpServletRequest req) { return ApiResponse.success(violations.list(false),TraceFilter.id(req)); }
     @GetMapping("/admin/violations")
     ApiResponse<?> list(HttpServletRequest req) { return ApiResponse.success(violations.list(true),TraceFilter.id(req)); }
+    @GetMapping("/violations/{id}/events")
+    ApiResponse<?> events(@PathVariable long id,HttpServletRequest req) {
+        return ApiResponse.success(violations.events(id,false),TraceFilter.id(req));
+    }
+    @GetMapping("/admin/violations/{id}/events")
+    ApiResponse<?> adminEvents(@PathVariable long id,HttpServletRequest req) {
+        return ApiResponse.success(violations.events(id,true),TraceFilter.id(req));
+    }
     @PostMapping("/violations/{id}/appeal")
     ApiResponse<?> appeal(@PathVariable long id,@RequestBody Appeal input,HttpServletRequest req) {
         return ApiResponse.success(violations.act(id,false,"APPEAL",input.text()),TraceFilter.id(req));
@@ -25,6 +33,10 @@ class OperationsController {
     @PostMapping("/admin/violations/{id}/review")
     ApiResponse<?> review(@PathVariable long id,@RequestBody Review input,HttpServletRequest req) {
         return ApiResponse.success(violations.act(id,true,input.decision(),input.reason()),TraceFilter.id(req));
+    }
+    @GetMapping("/admin/overview")
+    ApiResponse<?> overview(HttpServletRequest req) {
+        return ApiResponse.success(statistics.overview(),TraceFilter.id(req));
     }
     @GetMapping("/admin/statistics")
     ApiResponse<?> stats(@RequestParam(required=false) Long roomId,@RequestParam LocalDate fromDate,@RequestParam LocalDate toDate,HttpServletRequest req) {

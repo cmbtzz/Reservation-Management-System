@@ -16,7 +16,7 @@ class BookingAccess {
     BookingAccess(JdbcTemplate db, Clock clock, IdentityPort identity) {
         this.db=db; this.clock=clock; this.identity=identity;
     }
-    LocalDateTime now() { return LocalDateTime.now(clock); }
+    LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
     Actor actor(Role role) {
         Actor a=identity.currentActor();
         if (a.role()!=role) throw forbidden();
@@ -28,9 +28,11 @@ class BookingAccess {
     static BusinessException invalid(String msg) { return new BusinessException(HttpStatus.BAD_REQUEST,"INVALID_INPUT",msg); }
     record Booking(long id,long user,long seat,long room,String number,LocalDateTime start,LocalDateTime end,LocalDateTime deadline,String status) {
         LocalDateTime cutoff() { return deadline.isBefore(end) ? deadline : end; }
-        Map<String,Object> view(String state) {
+        Map<String,Object> view(String state,LocalDateTime time) {
             ZoneId zone=ZoneId.of("Asia/Shanghai");
             return Map.of("id",id,"seatId",seat,"reservationNo",number,"status",state,
+                "checkinDeadline",cutoff().atZone(zone).toOffsetDateTime(),
+                "IN_USE".equals(state)?"checkedInAt":"checkedOutAt",time.atZone(zone).toOffsetDateTime(),
                 "startAt",start.atZone(zone).toOffsetDateTime(),"endAt",end.atZone(zone).toOffsetDateTime());
         }
     }

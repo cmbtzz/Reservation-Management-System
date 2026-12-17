@@ -1,7 +1,7 @@
 package campus.reservation.identity;
 
-import campus.reservation.contract.IdentityPort;
 import campus.reservation.web.*;
+import campus.reservation.contract.IdentityPort;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -17,7 +17,19 @@ public class IdentityController {
     public record Contact(@NotNull @Size(max=128) String contact) {}
     private final Accounts accounts;
     private final IdentityPort identity;
-    public IdentityController(Accounts accounts, IdentityPort identity) { this.accounts=accounts; this.identity=identity; }
+    private final AuditQuery auditQuery;
+    public IdentityController(Accounts accounts, IdentityPort identity, AuditQuery auditQuery) {
+        this.accounts=accounts;
+        this.identity=identity;
+        this.auditQuery=auditQuery;
+    }
+
+    @GetMapping("/admin/audit-logs")
+    ApiResponse<?> audit(@RequestParam(required=false) String targetType,@RequestParam(required=false) Long targetId,
+                          @RequestParam(required=false) Long operatorId,@RequestParam(defaultValue="1") int page,
+                          HttpServletRequest req) {
+        return ApiResponse.success(auditQuery.auditLog(targetType,targetId,operatorId,page),TraceFilter.id(req));
+    }
 
     @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED)
     ApiResponse<?> register(@Valid @RequestBody Register data,HttpServletRequest req) {

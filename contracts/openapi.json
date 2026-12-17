@@ -258,6 +258,9 @@
                         },
                         "contact": {
                           "type": "string"
+                        },
+                        "canReserve": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -388,6 +391,45 @@
                           "buildingId": {
                             "type": "integer",
                             "format": "int64"
+                          },
+                          "buildingName": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "floor": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "location": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "capacity": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "openForSlot": {
+                            "type": "boolean"
+                          },
+                          "openingHours": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "roomId": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "startTime": {
+                                  "type": "string"
+                                },
+                                "endTime": {
+                                  "type": "string"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -412,8 +454,27 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "in": "query",
+            "name": "startAt",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endAt",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
-        ]
+        ],
+        "description": "同时传入起止时间可查询对应日期开放时段和整段开放状态。省略时返回今天的开放时段。容量按房间座位总数计算。"
       }
     },
     "/rooms/{id}/seats": {
@@ -460,6 +521,12 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "attributes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         }
                       }
@@ -503,6 +570,20 @@
               "format": "date-time"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "attributes",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "按属性标签筛选，须包含所有指定标签",
+            "style": "form",
+            "explode": true
           }
         ]
       }
@@ -561,6 +642,37 @@
                         },
                         "status": {
                           "type": "string"
+                        },
+                        "checkinDeadline": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "checkedInAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "checkedOutAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "roomId": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "roomName": {
+                          "type": "string"
+                        },
+                        "seatNo": {
+                          "type": "string"
+                        },
+                        "account": {
+                          "type": "string"
+                        },
+                        "checkInMethod": {
+                          "type": "string",
+                          "nullable": true
                         }
                       }
                     },
@@ -663,6 +775,37 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "checkinDeadline": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "checkedInAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "checkedOutAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "roomId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "roomName": {
+                            "type": "string"
+                          },
+                          "seatNo": {
+                            "type": "string"
+                          },
+                          "account": {
+                            "type": "string"
+                          },
+                          "checkInMethod": {
+                            "type": "string",
+                            "nullable": true
                           }
                         }
                       }
@@ -751,6 +894,37 @@
                         },
                         "status": {
                           "type": "string"
+                        },
+                        "checkinDeadline": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "checkedInAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "checkedOutAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "roomId": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "roomName": {
+                          "type": "string"
+                        },
+                        "seatNo": {
+                          "type": "string"
+                        },
+                        "account": {
+                          "type": "string"
+                        },
+                        "checkInMethod": {
+                          "type": "string",
+                          "nullable": true
                         }
                       }
                     },
@@ -833,6 +1007,15 @@
                         },
                         "status": {
                           "type": "string"
+                        },
+                        "checkinDeadline": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "checkedInAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
                         }
                       }
                     },
@@ -870,7 +1053,8 @@
                 ],
                 "properties": {
                   "code": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
                   }
                 }
               }
@@ -933,6 +1117,15 @@
                         },
                         "status": {
                           "type": "string"
+                        },
+                        "checkinDeadline": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "checkedOutAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
                         }
                       }
                     },
@@ -1190,6 +1383,11 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 160,
+                    "description": "位置描述，省略时保留原值"
                   }
                 }
               }
@@ -1285,6 +1483,11 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 160,
+                    "description": "位置描述，省略时保留原值"
                   }
                 }
               }
@@ -1365,6 +1568,16 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "attributes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    "maxItems": 20,
+                    "description": "座位属性标签，省略时保留原值，空数组清空标签"
                   }
                 }
               }
@@ -1456,6 +1669,16 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "attributes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    "maxItems": 20,
+                    "description": "座位属性标签，省略时保留原值，空数组清空标签"
                   }
                 }
               }
@@ -1526,28 +1749,20 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": [
-                  "weekday",
-                  "startTime",
-                  "endTime",
-                  "effectiveFrom"
-                ],
-                "properties": {
-                  "weekday": {
-                    "type": "integer"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OpeningRule"
                   },
-                  "startTime": {
-                    "type": "string"
-                  },
-                  "endTime": {
-                    "type": "string"
-                  },
-                  "effectiveFrom": {
-                    "type": "string",
-                    "format": "date"
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningRule"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
                   }
-                }
+                ],
+                "description": "支持原单条请求或规则数组。按星期从生效日整体替换，同星期生效日须一致，重叠拒绝，相邻合并。"
               }
             }
           }
@@ -1586,7 +1801,16 @@
                     },
                     "data": {
                       "type": "object",
-                      "properties": {}
+                      "properties": {
+                        "validFrom": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "validUntil": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
                     },
                     "traceId": {
                       "type": "string"
@@ -1622,13 +1846,23 @@
                 ],
                 "properties": {
                   "code": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "validUntil": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 }
               }
             }
           }
-        }
+        },
+        "description": "两个时刻须同时提供或同时省略。省略时立即生效，有效期为五分钟，同一房间的有效期不能重叠。"
       }
     },
     "/admin/reservations/{id}/manual-check-in": {
@@ -1685,6 +1919,15 @@
                         },
                         "status": {
                           "type": "string"
+                        },
+                        "checkinDeadline": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "checkedInAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
                         }
                       }
                     },
@@ -1787,6 +2030,37 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "checkinDeadline": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "checkedInAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "checkedOutAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "roomId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "roomName": {
+                            "type": "string"
+                          },
+                          "seatNo": {
+                            "type": "string"
+                          },
+                          "account": {
+                            "type": "string"
+                          },
+                          "checkInMethod": {
+                            "type": "string",
+                            "nullable": true
                           }
                         }
                       }
@@ -1823,6 +2097,17 @@
             "name": "status",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 1
             }
           }
         ]
@@ -1873,6 +2158,47 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "reservationNo": {
+                            "type": "string"
+                          },
+                          "appealStatus": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "roomName": {
+                            "type": "string"
+                          },
+                          "roomId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "seatId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "seatNo": {
+                            "type": "string"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "checkedInAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "lastReason": {
+                            "type": "string",
+                            "nullable": true
                           }
                         }
                       }
@@ -1936,6 +2262,47 @@
                           },
                           "status": {
                             "type": "string"
+                          },
+                          "reservationNo": {
+                            "type": "string"
+                          },
+                          "appealStatus": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "roomName": {
+                            "type": "string"
+                          },
+                          "roomId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "seatId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "seatNo": {
+                            "type": "string"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "checkedInAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "lastReason": {
+                            "type": "string",
+                            "nullable": true
                           }
                         }
                       }
@@ -1988,6 +2355,9 @@
                       "type": "object",
                       "properties": {
                         "status": {
+                          "type": "string"
+                        },
+                        "appealStatus": {
                           "type": "string"
                         }
                       }
@@ -2070,6 +2440,9 @@
                       "properties": {
                         "status": {
                           "type": "string"
+                        },
+                        "appealStatus": {
+                          "type": "string"
                         }
                       }
                     },
@@ -2108,7 +2481,15 @@
                 ],
                 "properties": {
                   "decision": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "CONFIRM",
+                      "KEEP",
+                      "REVOKE",
+                      "SUPPLEMENT",
+                      "RETURN_FOR_INFO"
+                    ],
+                    "description": "KEEP 与 CONFIRM 等价，RETURN_FOR_INFO 与 SUPPLEMENT 等价"
                   },
                   "reason": {
                     "type": "string"
@@ -2176,6 +2557,11 @@
                               }
                             }
                           }
+                        },
+                        "noShowCount": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "已到截止时间且没有签到的未取消预约数，按预约开始日归属"
                         }
                       }
                     },
@@ -2340,6 +2726,470 @@
           }
         }
       }
+    },
+    "/violations/{id}/events": {
+      "get": {
+        "summary": "按处理顺序查询违约与申诉事件",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-role": "STUDENT",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "OK"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ViolationEvent"
+                      }
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/violations/{id}/events": {
+      "get": {
+        "summary": "按处理顺序查询违约与申诉事件",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-role": "ADMIN",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "OK"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ViolationEvent"
+                      }
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/audit-logs": {
+      "get": {
+        "summary": "分页查询关键操作审计，每页 50 条",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-role": "ADMIN",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "OK"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "operatorId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "targetType": {
+                            "type": "string"
+                          },
+                          "targetId": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "result": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "traceId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "targetType",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operatorId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ]
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "summary": "运营概览与近七天按小时汇总的已签到预约座位分钟",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-role": "ADMIN",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "OK"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "todayReservations": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "checkedInStudents": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "pendingReviews": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "utilization": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "rooms": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "roomId": {
+                                "type": "integer",
+                                "format": "int64"
+                              },
+                              "roomName": {
+                                "type": "string"
+                              },
+                              "openSeats": {
+                                "type": "integer",
+                                "format": "int64"
+                              },
+                              "inUse": {
+                                "type": "integer",
+                                "format": "int64"
+                              },
+                              "utilization": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "heatmap": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "slots": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "slot": {
+                                      "type": "string"
+                                    },
+                                    "seatMinutes": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/admin/rooms/{id}/door-code": {
+      "post": {
+        "summary": "获取门口屏当前自动签到码",
+        "description": "仅在该房间有已开始且未过签到截止时间的待签到预约时按需发码。有效期五分钟，重复请求复用同一窗口。已有手动安排时不返回手动码。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-role": "ADMIN",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前显示状态及自动签到码",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "OK"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "code",
+                        "validUntil",
+                        "serverTime"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "WAITING",
+                            "ACTIVE",
+                            "MANUAL"
+                          ],
+                          "description": "等待可签到预约、自动签到码生效，或已有手动签到码安排"
+                        },
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[0-9]{6}$",
+                          "nullable": true
+                        },
+                        "validUntil": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "serverTime": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2374,10 +3224,92 @@
                   "type": "string"
                 },
                 "data": {
-                  "nullable": true
+                  "type": "object",
+                  "properties": {
+                    "affectedReservations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "reservationNo": {
+                            "type": "string"
+                          },
+                          "seatNo": {
+                            "type": "string"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "nullable": true,
+                  "description": "ACTIVE_RESERVATIONS 冲突时返回受影响的预约"
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "OpeningRule": {
+        "type": "object",
+        "required": [
+          "weekday",
+          "startTime",
+          "endTime",
+          "effectiveFrom"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ViolationEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "action": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "学生查询时不返回操作人编号"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

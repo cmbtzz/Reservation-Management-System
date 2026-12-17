@@ -1,6 +1,7 @@
 package campus.reservation.booking;
 
 import campus.reservation.contract.ReservationStatus;
+import campus.reservation.booking.Venues.Rule;
 import campus.reservation.web.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -9,7 +10,10 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -25,10 +29,14 @@ class BookingController {
         return ResponseEntity.status(409).body(new ApiResponse<>("DUPLICATE","名称或编号已存在",null,TraceFilter.id(http)));
     }
     @GetMapping("/rooms")
-    ApiResponse<?> rooms(@RequestParam(required=false) Long buildingId){return ok(bookings.rooms(buildingId));}
+    ApiResponse<?> rooms(@RequestParam(required=false) Long buildingId,
+            @RequestParam(required=false) OffsetDateTime startAt,@RequestParam(required=false) OffsetDateTime endAt){
+        return ok(bookings.rooms(buildingId,startAt==null && endAt==null ? null : Bookings.Slot.of(startAt,endAt)));
+    }
     @GetMapping("/rooms/{id}/seats")
-    ApiResponse<?> seats(@PathVariable long id,@RequestParam OffsetDateTime startAt,@RequestParam OffsetDateTime endAt){
-        return ok(bookings.seats(id,Bookings.Slot.of(startAt,endAt)));
+    ApiResponse<?> seats(@PathVariable long id,@RequestParam OffsetDateTime startAt,@RequestParam OffsetDateTime endAt,
+            @RequestParam(required=false,defaultValue="") List<String> attributes){
+        return ok(bookings.seats(id,Bookings.Slot.of(startAt,endAt),attributes));
     }
     @PostMapping("/reservations") @ResponseStatus(HttpStatus.CREATED)
     ApiResponse<?> create(@Valid @RequestBody Request x){return ok(bookings.create(x.seatId,Bookings.Slot.of(x.startAt,x.endAt)));}
@@ -55,8 +63,14 @@ class BookingController {
     ApiResponse<?> seat(@Valid @RequestBody Venues.Seat x){return ok(venues.seat(null,x));}
     @PutMapping("/admin/seats/{id}")
     ApiResponse<?> seat(@PathVariable long id,@Valid @RequestBody Venues.Seat x){return ok(venues.seat(id,x));}
+    record Rules(@NotEmpty @Size(max=100) @JsonFormat(with=JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+                 List<@NotNull @Valid Rule> rules) {
+        @JsonCreator(mode=JsonCreator.Mode.DELEGATING)
+        Rules {}
+    }
     @PutMapping("/admin/rooms/{id}/opening-rules")
-    ApiResponse<?> rule(@PathVariable long id,@Valid @RequestBody Venues.Rule x){venues.rule(id,x);return ok(Map.of());}
+    ApiResponse<?> rule(@PathVariable long id,@Valid @RequestBody Rules body){
+        venues.replaceRules(id,body.rules());
+        return ok(Map.of());
+    }
 }
-
-

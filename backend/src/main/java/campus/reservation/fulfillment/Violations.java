@@ -11,16 +11,37 @@ class Violations {
     private final BookingAccess access;
     private final AuditPort audit;
     Violations(BookingAccess access,AuditPort audit) { this.access=access; this.audit=audit; }
-    record Item(long id,long reservationId,String reservationNo,String status,String appealStatus,String lastReason) {}
-    public List<Item> list(boolean admin) {
-        Actor a=access.actor(admin?Role.ADMIN:Role.STUDENT);
-        return access.db.query("""
-            select v.id,v.reservation_id,r.reservation_no,v.status,v.appeal_status,
-                (select reason from violation_event e where e.violation_id=v.id order by e.id desc limit 1) last_reason
-            from violation v join reservation r on r.id=v.reservation_id
-            where (? or r.user_id=?) order by v.occurred_at desc,v.id desc
-            """,(rs,i)->new Item(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6)),admin,a.userId());
+    public List<Map<String,Object>> list(boolean admin) {
+        Actor actor=access.actor(admin?Role.ADMIN:Role.STUDENT);
+        return access.db.queryForList("""
+            SELECT v.id,v.reservation_id AS reservationId,r.reservation_no AS reservationNo,
+                   v.status,v.appeal_status AS appealStatus,
+                   CONCAT(REPLACE(v.occurred_at,' ','T'),'+08:00') AS occurredAt,
+                   rm.name AS roomName,rm.id AS roomId,s.seat_no AS seatNo,s.id AS seatId,
+                   CONCAT(REPLACE(r.start_at,' ','T'),'+08:00') AS startAt,
+                   CONCAT(REPLACE(r.end_at,' ','T'),'+08:00') AS endAt,
+                   CONCAT(REPLACE(c.checked_in_at,' ','T'),'+08:00') AS checkedInAt,
+                   (SELECT reason FROM violation_event e WHERE e.violation_id=v.id ORDER BY e.id DESC LIMIT 1) AS lastReason
+            FROM violation v JOIN reservation r ON r.id=v.reservation_id
+            JOIN seat s ON s.id=r.seat_id JOIN study_room rm ON rm.id=s.room_id
+            LEFT JOIN check_in c ON c.reservation_id=r.id
+            WHERE (? OR r.user_id=?) ORDER BY v.occurred_at DESC,v.id DESC
+            """,admin,actor.userId());
     }
+
+    public List<Map<String,Object>> events(long id,boolean admin) {
+        var actor=access.actor(admin?Role.ADMIN:Role.STUDENT);
+        if(access.db.queryForList("""
+            SELECT v.id FROM violation v JOIN reservation r ON r.id=v.reservation_id
+            WHERE v.id=? AND (? OR r.user_id=?)
+            """,Long.class,id,admin,actor.userId()).isEmpty()) throw missing();
+        return access.db.queryForList("""
+            SELECT id,action,reason,CASE WHEN ? THEN operator_id END AS operatorId,
+                   CONCAT(REPLACE(created_at,' ','T'),'+08:00') AS createdAt
+            FROM violation_event WHERE violation_id=? ORDER BY id
+            """,admin,id);
+    }
+
     @Transactional
     public Map<String,String> act(long id,boolean admin,String decision,String reason) {
         Actor a=access.actor(admin?Role.ADMIN:Role.STUDENT);
@@ -37,9 +58,9 @@ class Violations {
             if(!"PENDING".equals(appeal) && !("CANDIDATE".equals(status) && "NONE".equals(appeal)))
                 throw conflict("STATE_CONFLICT","当前记录无需复核");
             switch(decision==null?"":decision) {
-                case "CONFIRM" -> { status="CONFIRMED"; appeal="PENDING".equals(appeal)?"RESOLVED":"NONE"; }
+                case "CONFIRM", "KEEP" -> { status="CONFIRMED"; appeal="PENDING".equals(appeal)?"RESOLVED":"NONE"; }
                 case "REVOKE" -> { status="REVOKED"; appeal="RESOLVED"; }
-                case "SUPPLEMENT" -> { if(!"PENDING".equals(appeal)) throw conflict("STATE_CONFLICT","没有待处理申诉"); appeal="SUPPLEMENT"; }
+                case "SUPPLEMENT", "RETURN_FOR_INFO" -> { if(!"PENDING".equals(appeal)) throw conflict("STATE_CONFLICT","没有待处理申诉"); appeal="SUPPLEMENT"; }
                 default -> throw invalid("未知复核决定");
             }
         } else {

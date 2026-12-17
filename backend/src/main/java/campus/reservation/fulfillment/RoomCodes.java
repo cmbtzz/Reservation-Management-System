@@ -7,10 +7,12 @@ import org.springframework.http.HttpStatus;
 import campus.reservation.web.BusinessException;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
@@ -18,10 +20,12 @@ class RoomCodes {
     private record Attempts(int count,Instant until) {}
     private final ConcurrentHashMap<Long,Attempts> failures=new ConcurrentHashMap<>();
     private final byte[] key;
+    private final byte[] generationKey;
     private final Clock clock;
     RoomCodes(@Value("${RMS_JWT_SECRET}") String secret, Clock clock) {
         this.clock=clock;
         key=mac(secret.getBytes(StandardCharsets.UTF_8),"reservation/room-check-in/v1");
+        generationKey=mac(secret.getBytes(StandardCharsets.UTF_8),"reservation/door-display/v1");
     }
     private static byte[] mac(byte[] key,String value) {
         try {
@@ -31,6 +35,10 @@ class RoomCodes {
         } catch(java.security.GeneralSecurityException ex) { throw new IllegalStateException(ex); }
     }
     String digest(long room,String code) { return HexFormat.of().formatHex(mac(key,room+":"+code)); }
+    String forWindow(long room, LocalDateTime start) {
+        long value=Integer.toUnsignedLong(ByteBuffer.wrap(mac(generationKey,room+":"+start)).getInt());
+        return String.format(Locale.ROOT,"%06d",value%1_000_000);
+    }
     boolean matches(long room,String code,String stored) {
         return MessageDigest.isEqual(digest(room,code).getBytes(StandardCharsets.US_ASCII),stored.getBytes(StandardCharsets.US_ASCII));
     }

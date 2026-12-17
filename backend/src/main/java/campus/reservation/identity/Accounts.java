@@ -1,6 +1,7 @@
 package campus.reservation.identity;
 
 import campus.reservation.contract.Role;
+import campus.reservation.contract.EligibilityPort;
 import campus.reservation.web.BusinessException;
 import java.nio.charset.StandardCharsets;
 import java.sql.*;
@@ -18,15 +19,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Accounts {
     public record Session(String token, Role role, OffsetDateTime expiresAt) {}
-    public record Profile(long id, String account, Role role, String name, String contact) {}
+    public record Profile(long id, String account, Role role, String name, String contact, boolean canReserve) {}
     private record Credential(long id, String hash, Role role, String status, int failures, LocalDateTime lockedUntil) {}
     private final JdbcTemplate db;
     private final BCryptPasswordEncoder passwords;
     private final JwtEncoder tokens;
     private final Clock clock;
     private final String dummyHash;
+    private final EligibilityPort eligibility;
 
-    public Accounts(JdbcTemplate db, BCryptPasswordEncoder passwords, JwtEncoder tokens, Clock clock) {
+    public Accounts(JdbcTemplate db, BCryptPasswordEncoder passwords, JwtEncoder tokens, Clock clock, EligibilityPort eligibility) {
+        this.eligibility=eligibility;
         this.db=db; this.passwords=passwords; this.tokens=tokens; this.clock=clock;
         this.dummyHash=passwords.encode(java.util.UUID.randomUUID().toString());
     }
@@ -80,12 +83,12 @@ public class Accounts {
     }
 
     public Profile profile(long id) {
+        boolean eligible=eligibility.canReserve(id);
         return db.queryForObject("SELECT id,account,role,name,contact FROM user_account WHERE id=?",
-            (rs,n)->new Profile(rs.getLong(1),rs.getString(2),Role.valueOf(rs.getString(3)),rs.getString(4),rs.getString(5)),id);
+            (rs,n)->new Profile(rs.getLong(1),rs.getString(2),Role.valueOf(rs.getString(3)),rs.getString(4),rs.getString(5),eligible && "STUDENT".equals(rs.getString(3))),id);
     }
 
     public void updateContact(long id,String contact) {
         db.update("UPDATE user_account SET contact=? WHERE id=?",contact,id);
     }
 }
-

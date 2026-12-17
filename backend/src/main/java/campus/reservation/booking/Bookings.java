@@ -17,7 +17,10 @@ public class Bookings implements IReservationState {
     private final ObjectProvider<EligibilityPort> eligibility;
     private final IdentityPort identity;
     private final AuditPort audit;
-    Bookings(JdbcTemplate db, ObjectProvider<EligibilityPort> eligibility, IdentityPort identity, AuditPort audit) {
+    private final SeatAttributes attributes;
+    private final Clock clock;
+    Bookings(JdbcTemplate db, ObjectProvider<EligibilityPort> eligibility, IdentityPort identity, AuditPort audit, SeatAttributes attributes, Clock clock) {
+        this.attributes=attributes; this.clock=clock;
         this.db=db; this.eligibility=eligibility; this.identity=identity; this.audit=audit;
     }
     static BusinessException conflict(String code,String msg) { return new BusinessException(HttpStatus.CONFLICT,code,msg); }
@@ -32,6 +35,7 @@ public class Bookings implements IReservationState {
         LocalDateTime deadline() { return end.isBefore(start.plusMinutes(15)) ? end : start.plusMinutes(15); }
         static Slot of(OffsetDateTime from,OffsetDateTime to) {
             if(from==null || to==null) throw bad("请选择起止时刻");
+            if(from.getNano()%1000!=0 || to.getNano()%1000!=0) throw bad("时间精度最多为微秒");
             var start=from.atZoneSameInstant(ZONE).toLocalDateTime();
             var end=to.atZoneSameInstant(ZONE).toLocalDateTime();
             var now=LocalDateTime.now(ZONE);
@@ -48,26 +52,55 @@ public class Bookings implements IReservationState {
             AND (g.valid_until IS NULL OR g.valid_until>?) AND g.start_time<=? AND g.end_time>=?
             """,Integer.class,room,t.start.getDayOfWeek().getValue(),t.start.toLocalDate(),t.start.toLocalDate(),t.start.toLocalTime(),t.end.toLocalTime())>0;
     }
-    List<Map<String,Object>> rooms(Long building) {
+    static final String ROOMS="""
+        SELECT r.id,r.name,r.building_id AS buildingId,b.name AS buildingName,r.status,r.floor,r.location,
+        (SELECT COUNT(*) FROM seat s WHERE s.room_id=r.id) AS capacity
+        FROM study_room r JOIN building b ON b.id=r.building_id
+        """;
+
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> rooms(Long building,Slot t) {
         identity.currentActor();
-        return db.queryForList("SELECT id,name,building_id AS buildingId,status,floor FROM study_room WHERE (? IS NULL OR building_id=?) ORDER BY building_id,id",building,building);
+        var rooms=db.queryForList(ROOMS+" WHERE (? IS NULL OR r.building_id=?) ORDER BY r.building_id,r.id",building,building);
+        if(rooms.isEmpty()) return rooms;
+        var date=t==null ? LocalDate.now(clock) : t.start.toLocalDate();
+        var hours=db.queryForList("""
+            SELECT g.room_id AS roomId,g.start_time AS startTime,g.end_time AS endTime
+            FROM opening_rule g JOIN study_room r ON r.id=g.room_id
+            WHERE (? IS NULL OR r.building_id=?) AND g.weekday=? AND g.valid_from<=?
+            AND (g.valid_until IS NULL OR g.valid_until>?) ORDER BY g.room_id,g.start_time
+            """,building,building,date.getDayOfWeek().getValue(),date,date);
+        Map<Long,List<Map<String,Object>>> byRoom=new HashMap<>();
+        for(var h:hours) byRoom.computeIfAbsent(((Number)h.get("roomId")).longValue(),key->new ArrayList<>()).add(h);
+        for(var room:rooms) {
+            var periods=byRoom.getOrDefault(((Number)room.get("id")).longValue(),List.of());
+            room.put("openingHours",periods);
+            if(t!=null) room.put("openForSlot","OPEN".equals(room.get("status")) && periods.stream().anyMatch(p->
+                !t.start.toLocalTime().isBefore(((java.sql.Time)p.get("startTime")).toLocalTime()) &&
+                !t.end.toLocalTime().isAfter(((java.sql.Time)p.get("endTime")).toLocalTime())));
+        }
+        return rooms;
     }
-    List<Map<String,Object>> seats(long room,Slot t) {
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> seats(long room,Slot t,List<String> tags) {
         identity.currentActor();
         if(db.queryForObject("SELECT COUNT(*) FROM study_room WHERE id=?",Integer.class,room)==0) throw missing();
-        return db.queryForList("""
-            SELECT s.id,s.seat_no AS seatNo,CASE WHEN s.status='MAINTENANCE' THEN 'MAINTENANCE'
+        return attributes.decode(db.queryForList("""
+            SELECT s.id,s.seat_no AS seatNo,s.attributes,CASE WHEN s.status='MAINTENANCE' THEN 'MAINTENANCE'
             WHEN ?=0 THEN 'CLOSED' WHEN EXISTS(SELECT 1 FROM reservation r WHERE r.seat_id=s.id
             AND r.status IN ('PENDING','IN_USE') AND r.start_at<? AND r.end_at>?) THEN 'OCCUPIED'
-            ELSE 'AVAILABLE' END AS status FROM seat s WHERE room_id=? ORDER BY seat_no
-            """,opens(room,t),t.end,t.start,room);
+            ELSE 'AVAILABLE' END AS status FROM seat s WHERE room_id=?
+            AND (? OR JSON_CONTAINS(s.attributes,?)) ORDER BY seat_no
+            """,opens(room,t),t.end,t.start,room,tags.isEmpty(),attributes.encode(tags)));
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Map<String,Object> create(long seat,Slot t) {
         Actor a=actor(Role.STUDENT);
-        db.queryForObject("SELECT id FROM user_account WHERE id=? FOR UPDATE",Long.class,a.userId());
+        var status=db.queryForObject("SELECT status FROM user_account WHERE id=? FOR UPDATE",String.class,a.userId());
+        if(!"ACTIVE".equals(status)) throw new BusinessException(HttpStatus.FORBIDDEN,"ACCOUNT_DISABLED","账号已停用，请联系管理员");
         var locked=db.queryForList("SELECT room_id,status FROM seat WHERE id=? FOR UPDATE",seat);
         if(locked.isEmpty()) throw missing();
+        if(t.start.isBefore(LocalDateTime.now(clock))) throw bad("预约开始时间已过，请重新选择");
         var s=locked.get(0);
         if(!"AVAILABLE".equals(s.get("status")) || !opens(((Number)s.get("room_id")).longValue(),t))
             throw conflict("ROOM_CLOSED","场地或座位未开放");
@@ -87,17 +120,20 @@ public class Bookings implements IReservationState {
     }
     private static final String DETAILS="""
         SELECT r.id,r.reservation_no AS reservationNo,r.seat_id AS seatId,s.seat_no AS seatNo,
-        u.account,rm.name AS roomName,CONCAT(REPLACE(r.start_at,' ','T'),'+08:00') AS startAt,
+        u.account,rm.id AS roomId,rm.name AS roomName,
+        CONCAT(REPLACE(c.checked_in_at,' ','T'),'+08:00') AS checkedInAt,
+        CONCAT(REPLACE(c.checked_out_at,' ','T'),'+08:00') AS checkedOutAt,c.method AS checkInMethod,
+        CONCAT(REPLACE(r.start_at,' ','T'),'+08:00') AS startAt,
         CONCAT(REPLACE(r.end_at,' ','T'),'+08:00') AS endAt,
         CONCAT(REPLACE(r.checkin_deadline,' ','T'),'+08:00') AS checkinDeadline,r.status
         FROM reservation r JOIN user_account u ON u.id=r.user_id JOIN seat s ON s.id=r.seat_id
-        JOIN study_room rm ON rm.id=s.room_id
+        JOIN study_room rm ON rm.id=s.room_id LEFT JOIN check_in c ON c.reservation_id=r.id
         """;
     private Map<String,Object> one(long id){return db.queryForMap(DETAILS+" WHERE r.id=?",id);}
     List<Map<String,Object>> list(boolean admin,String account,String no,ReservationStatus status,int page){
         Actor a=actor(admin?Role.ADMIN:Role.STUDENT);
         if(page<1) throw bad("页码必须大于零");
-        return db.queryForList(DETAILS+" WHERE (?=1 OR r.user_id=?) AND (? IS NULL OR u.account=?) AND (? IS NULL OR r.reservation_no=?) AND (? IS NULL OR r.status=?) ORDER BY r.start_at DESC,r.id DESC LIMIT 50 OFFSET ?",
+        return db.queryForList(DETAILS+" WHERE (?=1 OR r.user_id=?) AND (? IS NULL OR u.account=?) AND (? IS NULL OR r.reservation_no=?) AND (? IS NULL OR r.status=?) ORDER BY r.created_at DESC,r.id DESC LIMIT 50 OFFSET ?",
             admin,a.userId(),account,account,no,no,status==null?null:status.name(),status==null?null:status.name(),50L*(page-1));
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
@@ -109,8 +145,9 @@ public class Bookings implements IReservationState {
         db.queryForObject("SELECT id FROM seat WHERE id=? FOR UPDATE",Long.class,rows.get(0));
         var r=db.queryForMap("SELECT status,start_at FROM reservation WHERE id=? FOR UPDATE",id);
         if("CANCELLED".equals(r.get("status"))) return one(id);
+        if(!"PENDING".equals(r.get("status"))) throw conflict("STATE_CONFLICT","仅待签到的预约可以取消");
         var start=db.queryForObject("SELECT start_at FROM reservation WHERE id=?",LocalDateTime.class,id);
-        if(!LocalDateTime.now(ZONE).plusMinutes(30).isBefore(start)) throw conflict("CANCEL_TOO_LATE","距开始不足或等于三十分钟");
+        if(!LocalDateTime.now(clock).plusMinutes(30).isBefore(start)) throw conflict("CANCEL_TOO_LATE","距开始不足或等于三十分钟");
         updateStatus(id,ReservationStatus.PENDING,ReservationStatus.CANCELLED);
         audit.record(a,"CANCEL","reservation",id,"取消预约");return one(id);
     }
@@ -121,9 +158,7 @@ public class Bookings implements IReservationState {
         if(!valid || db.update("""
             UPDATE reservation SET status=?, released_at=CASE WHEN ?='NO_SHOW' THEN LEAST(end_at,checkin_deadline)
             WHEN ? IN ('COMPLETED','CANCELLED') THEN ? ELSE released_at END WHERE id=? AND status=?
-            """,target.name(),target.name(),target.name(),LocalDateTime.now(ZONE),id,expected.name())!=1)
+            """,target.name(),target.name(),target.name(),LocalDateTime.now(clock),id,expected.name())!=1)
             throw conflict("STATE_CONFLICT","预约状态已变化，请刷新");
     }
 }
-
-
