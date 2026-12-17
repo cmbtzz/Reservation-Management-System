@@ -1,3 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 deploy/mysql-backup.sh text eol=lf
+deploy/start-local.sh text eol=lf

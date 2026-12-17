@@ -1,6 +1,12 @@
 # 校园自习室预约管理系统
 
-本地需要 Docker Compose v2、Bash 和 OpenSSL。从仓库根目录运行 `bash deploy/start-local.sh`，首次运行会生成本地数据库密码与自签名证书。Windows 可用 Git Bash，运行前设置 `export MSYS_NO_PATHCONV=1`。打开 https://localhost:8443 查看页面，使用 /api/v1/health 检查连接。用 `docker compose down` 停止，数据库保存在命名卷。
+本地需要 Docker Compose v2、Bash 和 OpenSSL。Windows 可用 Git Bash。
+
+1. 首次部署时，启动脚本从 `deploy/admin.bcrypt` 读取课程演示用的管理员密码哈希。如需自定义初始密码，可在启动前导出 `RMS_ADMIN_PASSWORD_HASH`，其值应为单行 BCrypt 哈希。环境变量优先。
+2. 从仓库根目录运行 `bash deploy/start-local.sh` 构建并启动。要直接复用本机已有镜像，运行 `bash deploy/start-local.sh --no-build --pull never`。首次运行会生成本地数据库密码与自签名证书。
+3. 脚本等待后端健康检查通过后执行 `deploy/init-admin.sql` 创建 `admin`。已有管理员保留原密码和状态，同名普通用户会触发报错。缺少有效哈希时，补齐后重新运行脚本即可。单独执行 `docker compose up` 不会执行此初始化步骤。
+
+打开 https://localhost:8443 查看页面，使用 /api/v1/health 检查连接。用 `docker compose down` 停止，数据库保存在命名卷。
 
 学生可在浏览器中注册、预约、签到签退和申诉。管理员可维护场地、核验签到、复核违约并导出统计。首次启动后在仓库根目录用 Bash 运行以下命令装载本地演示账号和场地。请等待健康接口返回 UP。
 
