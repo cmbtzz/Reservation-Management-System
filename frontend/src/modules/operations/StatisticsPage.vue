@@ -1,23 +1,57 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { api } from '../../api'
-interface Report{reservationRate:number|null;checkInRate:number|null;popularSlots:{slot:string;seatMinutes:number}[]}
-const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
-const from=ref(day),to=ref(day),room=ref(''),report=ref<Report>(),message=ref(''),busy=ref(false),lastQuery=ref('')
-function percentage(n:number|null){return n===null?'无数据':(n*100).toFixed(1)+'%'}
-async function query(){busy.value=true;message.value=''
-  try {const q=new URLSearchParams({fromDate:from.value,toDate:to.value});if(room.value)q.set('roomId',room.value)
-    report.value=await api<Report>('admin/statistics?'+q);lastQuery.value=q.toString()}
-  catch(e){report.value=undefined;message.value=e instanceof Error?e.message:'查询失败'}finally{busy.value=false}}
+import {ref,onMounted,computed} from 'vue'
+import {api,request,errorText} from '../../api'
+import {type Room,type Slot,dateAt,percent,roomLabel} from '../../model'
+interface Report {reservationRate:number|null;checkInRate:number|null;noShowCount:number;popularSlots:Slot[]}
+const from=ref(dateAt(-6)),to=ref(dateAt()),room=ref(0),rooms=ref<Room[]>([])
+const report=ref<Report>(),error=ref(''),busy=ref(false),lastQuery=ref(''),caption=ref('')
+const peak=computed(()=>Math.max(1,...(report.value?.popularSlots.map(s=>s.seatMinutes)??[])))
+async function query(){
+  busy.value=true;error.value=''
+  try{
+    const q=new URLSearchParams({fromDate:from.value,toDate:to.value})
+    if(room.value)q.set('roomId',String(room.value))
+    const name=rooms.value.find(r=>r.id===room.value)?.name??'全部自习室'
+    const title=name+' · '+from.value+' 至 '+to.value
+    report.value=await api<Report>('admin/statistics?'+q)
+    lastQuery.value=q.toString();caption.value=title
+  }catch(e){report.value=undefined;error.value=errorText(e)}finally{busy.value=false}
+}
 async function download(){
-  try{const token=sessionStorage.getItem('rms.token');const r=await fetch('/api/v1/admin/statistics.csv?'+lastQuery.value,{headers:token?{Authorization:'Bearer '+token}:{}})
-    if(!r.ok)throw Error('导出失败，请检查登录状态')
-    const url=URL.createObjectURL(await r.blob());const link=document.createElement('a');link.href=url;link.download='statistics.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-  catch(e){message.value=e instanceof Error?e.message:'导出失败'}}
+  busy.value=true;error.value=''
+  try{
+    const response=await request('admin/statistics.csv?'+lastQuery.value)
+    const url=URL.createObjectURL(await response.blob())
+    const link=document.createElement('a')
+    link.href=url;link.download='statistics.csv';link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }catch(e){error.value=errorText(e)}finally{busy.value=false}
+}
+onMounted(async()=>{
+  try{rooms.value=await api<Room[]>('rooms');await query()}catch(e){error.value=errorText(e)}
+})
 </script>
-<template><main class="operations"><h1>使用统计</h1><form @submit.prevent="query">
-<label>开始日期<input v-model="from" type="date" required></label><label>结束日期<input v-model="to" type="date" :min="from" required></label>
-<label>自习室 ID（留空查询全部）<input v-model="room" pattern="[1-9][0-9]*" inputmode="numeric"></label><button :disabled="busy">查询统计</button></form>
-<article v-if="report"><p>预约率 {{percentage(report.reservationRate)}}　签到率 {{percentage(report.checkInRate)}}</p><h2>热门时段</h2>
-<p v-if="!report.popularSlots.length">暂无已签到时段</p><ol><li v-for="s in report.popularSlots" :key="s.slot">{{s.slot}} · {{s.seatMinutes}} 座位分钟</li></ol><button @click="download">导出本次查询 CSV</button></article>
-<p role="status">{{message}}</p></main></template><style scoped src="./operations.css"></style>
+<template>
+  <form class="panel fields" @submit.prevent="query">
+    <label>自习室<select v-model="room"><option :value="0">全部自习室</option><option v-for="r in rooms" :key="r.id" :value="r.id">{{roomLabel(r)}}</option></select></label>
+    <label>开始日期<input v-model="from" type="date" required></label>
+    <label>结束日期<input v-model="to" type="date" :min="from" required></label>
+    <button class="primary" :disabled="busy">查询统计</button>
+  </form>
+  <p v-if="error" role="alert">{{error}}</p>
+  <template v-if="report">
+    <div class="between"><small>{{caption}}</small><button @click="download" :disabled="busy">导出本次查询 CSV</button></div>
+    <div class="metrics">
+      <div class="metric">预约率<strong>{{percent(report.reservationRate)}}</strong></div>
+      <div class="metric">签到率<strong>{{percent(report.checkInRate)}}</strong></div>
+      <div class="metric">未签到预约<strong>{{report.noShowCount}}</strong></div>
+    </div>
+    <section class="panel stack">
+      <div class="between"><h2>热门时段</h2><small>按已签到预约的座位分钟排序</small></div>
+      <p v-if="!report.popularSlots.length" class="empty">所选日期暂无已签到时段</p>
+      <div v-for="s in report.popularSlots" :key="s.slot" class="bar">
+        <strong>{{s.slot}}</strong><div class="track"><i :style="{width:s.seatMinutes*100/peak+'%'}"></i></div><span>{{s.seatMinutes}} 分钟</span>
+      </div>
+    </section>
+  </template>
+</template>

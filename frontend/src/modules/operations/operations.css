@@ -1,1 +1,19 @@
-.operations{width:min(48rem,92%);margin:2rem auto}.operations article,.operations form{background:#fff;padding:1rem;border:1px solid #c7d7d0;margin:1rem 0}.operations label{display:grid;gap:.4rem;margin:.8rem 0}.operations button,.operations input,.operations textarea,.operations select{font:inherit;padding:.5rem}.operations button{margin:.35rem}.operations h2{font-size:1.15rem}
+.metrics a.metric:hover{border-color:#83b3a4;text-decoration:none}
+.metrics a.metric:first-child{background:#144a45;color:#cae8df}
+.metrics a.metric:first-child strong{color:white}
+.heatmap{display:grid;gap:5px}
+.heat{display:grid;align-items:center;grid-template-columns:48px repeat(24,minmax(0,1fr));gap:4px;color:var(--muted);font-size:13px}
+.heat button{border:0;min-height:30px;border-radius:4px;padding:0}
+.heat button:hover,.heat button:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+.gradient{width:76px;height:10px;border-radius:2px;background:linear-gradient(90deg,#ebf1ee,#0e7358)}
+.bar{display:grid;align-items:center;grid-template-columns:50px 1fr minmax(76px,auto);gap:12px;font-size:14px}
+.track{background:#edf3ef;border-radius:6px;height:10px;overflow:hidden}
+.track i{display:block;background:#2b8a72;height:100%;border-radius:inherit}
+.timeline{padding:0 0 0 18px;list-style:none;border-left:2px solid var(--line);margin:0;display:grid;gap:18px}
+.timeline li{position:relative}
+.timeline li::before{content:"";position:absolute;left:-24px;top:7px;width:10px;height:10px;background:var(--green);border-radius:50%}
+@media(max-width:620px){
+ .heat{grid-template-columns:36px repeat(24,minmax(0,1fr));font-size:11px;gap:2px}
+ .heat button{border-radius:2px;min-height:26px}
+ .bar{gap:6px;font-size:13px}
+}

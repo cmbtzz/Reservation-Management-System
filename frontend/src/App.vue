@@ -1,26 +1,51 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { setSessionToken } from './api'
-const router = useRouter()
-const role = ref(sessionStorage.getItem('rms.role'))
-const links = computed(() => router.getRoutes().filter(r => typeof r.meta.nav === 'string' && (!r.meta.role || r.meta.role === role.value)))
-function sync() {
-  role.value = sessionStorage.getItem('rms.role')
-  if (!sessionStorage.getItem('rms.token') && !['/login','/register','/status'].includes(router.currentRoute.value.path)) router.replace('/login')
+import { home } from './router'
+import Icon from './Icon.vue'
+import './style.css'
+
+const router=useRouter(), route=useRoute()
+const role=ref(sessionStorage.getItem('rms.role'))
+const open=ref(false)
+const links=computed(()=>router.getRoutes().filter(r=>r.meta.nav && (!r.meta.role || r.meta.role===role.value))
+  .sort((a,b)=>Number(a.meta.order)-Number(b.meta.order)))
+function sync(){
+  role.value=sessionStorage.getItem('rms.role')
+  if(!sessionStorage.getItem('rms.token') && !['/login','/register','/status'].includes(route.path)) router.replace('/login')
 }
-onMounted(() => window.addEventListener('rms-session',sync))
-onUnmounted(() => window.removeEventListener('rms-session',sync))
+watch(()=>route.fullPath,()=>open.value=false)
+onMounted(()=>window.addEventListener('rms-session',sync))
+onUnmounted(()=>window.removeEventListener('rms-session',sync))
 </script>
-<template><header class="site-bar"><strong>校园自习室预约</strong>
-<nav v-if="role" aria-label="主导航"><RouterLink v-for="link in links" :key="link.path" :to="link.path">{{ link.meta.nav }}</RouterLink><button @click="setSessionToken(null)">退出</button></nav></header><router-view /></template>
-<style>
-:root { font-family: "Microsoft YaHei", sans-serif; color:#183932; background:#f7f9f8; }
-body { margin:0 } * { box-sizing:border-box }
-.site-bar { padding:.9rem max(4vw,1rem); background:#17483f; color:white; display:flex; align-items:center; flex-wrap:wrap; gap:1rem 2rem }
-.site-bar nav {display:flex; flex-wrap:wrap; align-items:center; gap:.8rem} .site-bar a {color:white} .site-bar button {color:white;background:transparent;border:1px solid #aec9bb;padding:.3rem .7rem;cursor:pointer}
-.identity-card {width:min(28rem,92%);margin:8vh auto;padding:2rem;background:white;border:1px solid #c5d7ce;border-radius:8px}
-.identity-card form,.identity-card label {display:grid;gap:.4rem} .identity-card form {gap:1rem;margin-bottom:1rem}
-.identity-card input,.identity-card button {padding:.65rem;font:inherit;border-radius:4px;border:1px solid #8da79f}
-.identity-card button {background:#155849;color:white;cursor:pointer} .identity-card a {color:#155849}
-</style>
+<template>
+  <RouterView v-if="!route.meta.nav" :key="route.path"/>
+  <div v-else-if="role" class="layout" @keydown.esc="open=false">
+    <div class="mobile-top">
+      <RouterLink class="brand" :to="home()"><Icon name="book"/>校园自习室预约</RouterLink>
+      <button @click="open=!open" aria-label="全部功能" :aria-expanded="open"><Icon name="menu"/></button>
+    </div>
+    <div v-if="open" class="shade" @click="open=false"></div>
+    <aside :class="{open}">
+      <RouterLink class="brand" :to="home()"><Icon name="book"/>校园自习室预约</RouterLink>
+      <p class="workspace">{{role==='ADMIN'?'管理员工作台':'学生工作台'}}</p>
+      <nav aria-label="主导航">
+        <RouterLink v-for="link in links" :key="link.path" :to="link.path" @click="open=false">
+          <Icon :name="String(link.meta.icon)"/>{{link.meta.nav}}
+        </RouterLink>
+      </nav>
+      <button class="logout" @click="setSessionToken(null)"><Icon name="exit"/>退出登录</button>
+    </aside>
+    <main class="content">
+      <div class="page-title"><h1>{{route.meta.nav}}</h1><span>北京时间 · UTC+8</span></div>
+      <RouterView :key="route.path"/>
+    </main>
+    <nav class="dock" aria-label="快捷导航">
+      <RouterLink v-for="link in links.slice(0,4)" :key="link.path" :to="link.path">
+        <Icon :name="String(link.meta.icon)"/>{{link.meta.nav}}
+      </RouterLink>
+      <button @click="open=true" :class="{active: Number(route.meta.order)>4}"><Icon name="menu"/>更多</button>
+    </nav>
+  </div>
+</template>

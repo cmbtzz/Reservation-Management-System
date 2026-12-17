@@ -1,2 +1,18 @@
-.booking{max-width:60rem;margin:auto;padding:clamp(1rem,4vw,3rem);color:#193a33}.booking h1{margin:.2em 0 1em}.booking h2{font-size:1.22rem}.booking form,.booking .actions{display:flex;align-items:end;gap:.8rem;flex-wrap:wrap}.booking label{display:grid;gap:.35rem;font-size:.9rem}.booking input,.booking select,.booking button{padding:.64em .8em;border:1px solid #9aac9f;border-radius:.35rem;font:inherit;max-width:100%;background:white;color:inherit}.booking button{cursor:pointer}.booking button:disabled{cursor:default;opacity:.55}.booking button.primary,.booking button[aria-pressed=true]{background:#185e4d;color:white}.booking section,.booking article{background:white;border:1px solid #d3ddd5;border-radius:.5rem;padding:1.1rem;margin:1rem 0}.booking .seatgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.6rem}.booking article{overflow-wrap:anywhere}.booking [role=status]{line-height:1.5;color:#1c5947}.booking :focus-visible{outline:3px solid #ba812e;outline-offset:2px}
-
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seatgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}
+.seatgrid button{flex-direction:column;gap:3px;padding:10px 4px;min-height:86px;font-size:13px}
+.seatgrid strong{font-size:16px}
+.seatgrid button.AVAILABLE:not([aria-pressed=true]){background:#edf8f3;border-color:#95c9b2;color:#15614e}
+.seatgrid button:disabled{opacity:1;color:#64777d;background:#edf1f3;border-color:transparent}
+.seatgrid button.MAINTENANCE{color:#944723;background:#fbebdf}
+.summary{position:sticky;top:20px}
+@media(max-width:1100px){
+  .summary.chosen{position:sticky;bottom:8px;box-shadow:0 -6px 26px #143c3520;gap:8px}
+  .split:has(.summary.chosen){display:block}
+  .summary.chosen{margin-top:16px}
+}
+@media(max-width:850px){
+  .summary.chosen{bottom:calc(72px + env(safe-area-inset-bottom))}
+  .summary.chosen small,.summary.chosen h2{display:none}
+}
+@media(max-width:500px){.seatgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
