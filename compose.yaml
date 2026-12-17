@@ -10,10 +10,27 @@ services:
     volumes:
       - database:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
       interval: 5s
       timeout: 4s
       retries: 40
+  backup:
+    image: mysql:8.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: db
+      RMS_PRUNE_AUDIT: ${RMS_PRUNE_AUDIT:-false}
+      MYSQL_DATABASE: reservation
+      MYSQL_USER: reservation
+      MYSQL_PWD: ${DB_PASSWORD:?set DB_PASSWORD}
+      TZ: Asia/Shanghai
+    entrypoint: ["/bin/bash", "/opt/backup.sh"]
+    volumes:
+      - ./deploy/mysql-backup.sh:/opt/backup.sh:ro
+      - backups:/backups
+    restart: unless-stopped
   backend:
     build: ./backend
     depends_on:
@@ -33,3 +50,4 @@ services:
       - ./deploy/tls:/etc/nginx/tls:ro
 volumes:
   database:
+  backups:
