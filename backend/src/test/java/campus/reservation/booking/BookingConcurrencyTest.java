@@ -7,6 +7,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.time.*;
 import java.util.*;
@@ -15,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest
+@DirtiesContext // Stop the scheduler with the mocked AuditPort before other tests use this database.
 @EnabledIfEnvironmentVariable(named="RMS_BOOKING_MYSQL_TEST",matches="true")
 class BookingConcurrencyTest {
     @Autowired Bookings bookings;

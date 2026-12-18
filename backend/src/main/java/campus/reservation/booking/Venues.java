@@ -24,10 +24,10 @@ public class Venues {
     Venues(JdbcTemplate db,Bookings bookings,AuditPort audit,SeatAttributes attributes){this.attributes=attributes;this.db=db;this.bookings=bookings;this.audit=audit;}
     private long inserted(){return db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);}
     private void lockRoom(long id){
-        if(db.queryForList("SELECT id FROM study_room WHERE id=? FOR UPDATE",id).isEmpty()) throw Bookings.missing();
+        if(db.queryForList("SELECT id FROM study_room WHERE id=? AND deleted_at IS NULL FOR UPDATE",id).isEmpty()) throw Bookings.missing();
     }
     private void lockSeats(long id){
-        db.queryForList("SELECT id FROM seat WHERE room_id=? ORDER BY id FOR UPDATE",id);
+        db.queryForList("SELECT id FROM seat WHERE room_id=? AND deleted_at IS NULL ORDER BY id FOR UPDATE",id);
     }
     private void rejectAffected(long room, Long seat, List<Rule> rules){
         var rows=db.queryForList("""
@@ -58,23 +58,23 @@ public class Venues {
     @Transactional(readOnly=true)
     public Map<String,Object> inventory(){
         bookings.actor(Role.ADMIN);
-        return Map.of("buildings",db.queryForList("SELECT id,name FROM building ORDER BY name"),
+        return Map.of("buildings",db.queryForList("SELECT id,name FROM building WHERE deleted_at IS NULL ORDER BY name"),
             "rooms",db.queryForList(Bookings.ROOMS+" ORDER BY r.building_id,r.id"),
-            "seats",attributes.decode(db.queryForList("SELECT id,seat_no AS seatNo,room_id AS roomId,status,attributes FROM seat ORDER BY room_id,seat_no")),
-            "rules",db.queryForList("SELECT room_id AS roomId,weekday,start_time AS startTime,end_time AS endTime,valid_from AS effectiveFrom,valid_until AS effectiveUntil FROM opening_rule WHERE valid_until IS NULL OR valid_until>CURRENT_DATE ORDER BY room_id,weekday,valid_from"));
+            "seats",attributes.decode(db.queryForList("SELECT id,seat_no AS seatNo,room_id AS roomId,status,attributes FROM seat WHERE deleted_at IS NULL ORDER BY room_id,seat_no")),
+            "rules",db.queryForList("SELECT room_id AS roomId,weekday,start_time AS startTime,end_time AS endTime,valid_from AS effectiveFrom,valid_until AS effectiveUntil FROM opening_rule WHERE (valid_until IS NULL OR valid_until>CURRENT_DATE) AND room_id IN (SELECT id FROM study_room WHERE deleted_at IS NULL) ORDER BY room_id,weekday,valid_from"));
     }
     public Map<String,Long> building(Long id,Building x){
         var actor=bookings.actor(Role.ADMIN);
         if(id==null){db.update("INSERT INTO building(name) VALUES (?)",x.name);id=inserted();}
         else {
-            if(db.queryForList("SELECT id FROM building WHERE id=? FOR UPDATE",id).isEmpty())throw Bookings.missing();
+            if(db.queryForList("SELECT id FROM building WHERE id=? AND deleted_at IS NULL FOR UPDATE",id).isEmpty())throw Bookings.missing();
             db.update("UPDATE building SET name=? WHERE id=?",x.name,id);
         }
         audit.record(actor,"SAVE","building",id,x.name);return Map.of("id",id);
     }
     public Map<String,Long> room(Long id,Room x){
         var actor=bookings.actor(Role.ADMIN);
-        if(db.queryForList("SELECT id FROM building WHERE id=?",x.buildingId).isEmpty())throw Bookings.missing();
+        if(db.queryForList("SELECT id FROM building WHERE id=? AND deleted_at IS NULL FOR SHARE",x.buildingId).isEmpty())throw Bookings.missing();
         if(id==null){
             db.update("INSERT INTO study_room(building_id,name,floor,status,location) VALUES (?,?,?,?,?)",x.buildingId,x.name,x.floor,x.status,x.location);id=inserted();
         }else{
@@ -84,7 +84,7 @@ public class Venues {
                 if(x.status.equals("CLOSED"))rejectAffected(id,null,null);
                 var now=LocalDateTime.now(Bookings.ZONE);
                 if(x.status.equals("CLOSED"))db.update("UPDATE seat_availability_period p JOIN seat s ON s.id=p.seat_id SET p.available_until=? WHERE s.room_id=? AND p.available_until IS NULL",now,id);
-                else db.update("INSERT INTO seat_availability_period(seat_id,available_from) SELECT id,? FROM seat WHERE room_id=? AND status='AVAILABLE'",now,id);
+                else db.update("INSERT INTO seat_availability_period(seat_id,available_from) SELECT id,? FROM seat WHERE room_id=? AND deleted_at IS NULL AND status='AVAILABLE'",now,id);
             }
             db.update("UPDATE study_room SET building_id=?,name=?,floor=?,status=?,location=COALESCE(?,location) WHERE id=?",x.buildingId,x.name,x.floor,x.status,x.location,id);
         }
@@ -96,7 +96,7 @@ public class Venues {
         String old=null;
         if(id==null){db.update("INSERT INTO seat(room_id,seat_no,status,attributes) VALUES (?,?,?,?)",x.roomId,x.seatNo,x.status,attributes.encode(x.attributes));id=inserted();}
         else{
-            var rows=db.queryForList("SELECT status FROM seat WHERE id=? AND room_id=? FOR UPDATE",String.class,id,x.roomId);
+            var rows=db.queryForList("SELECT status FROM seat WHERE id=? AND room_id=? AND deleted_at IS NULL FOR UPDATE",String.class,id,x.roomId);
             if(rows.isEmpty())throw Bookings.bad("座位不属于该房间");old=rows.get(0);
             if(!old.equals(x.status) && "MAINTENANCE".equals(x.status))rejectAffected(x.roomId,id,null);
             db.update("UPDATE seat SET seat_no=?,status=?,attributes=COALESCE(?,attributes) WHERE id=?",x.seatNo,x.status,attributes.encode(x.attributes),id);
@@ -108,6 +108,42 @@ public class Venues {
         }
         audit.record(actor,"SAVE","seat",id,x.seatNo);return Map.of("id",id);
     }
+    // Lock the same parent row used by child creation before testing whether it is empty.
+    public void deleteBuilding(long id) {
+        var actor=bookings.actor(Role.ADMIN);
+        var names=db.queryForList("SELECT name FROM building WHERE id=? AND deleted_at IS NULL FOR UPDATE",String.class,id);
+        if(names.isEmpty()) throw Bookings.missing();
+        if(!db.queryForList("SELECT id FROM study_room WHERE building_id=? AND deleted_at IS NULL LIMIT 1",id).isEmpty())
+            throw Bookings.conflict("BUILDING_NOT_EMPTY","楼栋内还有自习室，请先移走或删除自习室。");
+        db.update("UPDATE building SET deleted_at=? WHERE id=?",LocalDateTime.now(Bookings.ZONE),id);
+        audit.record(actor,"DELETE","building",id,names.get(0));
+    }
+
+    public void deleteRoom(long id) {
+        var actor=bookings.actor(Role.ADMIN);
+        lockRoom(id);
+        if(!db.queryForList("SELECT id FROM seat WHERE room_id=? AND deleted_at IS NULL LIMIT 1",id).isEmpty())
+            throw Bookings.conflict("ROOM_NOT_EMPTY","自习室内还有座位，请先删除座位。");
+        var name=db.queryForObject("SELECT name FROM study_room WHERE id=?",String.class,id);
+        db.update("UPDATE study_room SET deleted_at=?,status='CLOSED' WHERE id=?",LocalDateTime.now(Bookings.ZONE),id);
+        audit.record(actor,"DELETE","study_room",id,name);
+    }
+
+    public void deleteSeat(long id) {
+        var actor=bookings.actor(Role.ADMIN);
+        var rooms=db.queryForList("SELECT room_id FROM seat WHERE id=? AND deleted_at IS NULL",Long.class,id);
+        if(rooms.isEmpty()) throw Bookings.missing();
+        long room=rooms.get(0);
+        lockRoom(room);
+        var numbers=db.queryForList("SELECT seat_no FROM seat WHERE id=? AND deleted_at IS NULL FOR UPDATE",String.class,id);
+        if(numbers.isEmpty()) throw Bookings.missing();
+        rejectAffected(room,id,null);
+        var now=LocalDateTime.now(Bookings.ZONE);
+        db.update("UPDATE seat_availability_period SET available_until=? WHERE seat_id=? AND available_until IS NULL",now,id);
+        db.update("UPDATE seat SET deleted_at=?,status='MAINTENANCE' WHERE id=?",now,id);
+        audit.record(actor,"DELETE","seat",id,numbers.get(0));
+    }
+
     // Each submitted weekday replaces its schedule from effectiveFrom onwards.
     static List<Rule> normalize(List<Rule> input,LocalDate today){
         var sorted=new ArrayList<>(input);

@@ -79,11 +79,12 @@ class Statistics {
         var rooms=access.db.query("""
             SELECT rm.id,rm.name,COUNT(s.id),COUNT(r.id)
             FROM study_room rm
-            LEFT JOIN seat s ON s.room_id=rm.id AND s.status='AVAILABLE' AND rm.status='OPEN'
+            LEFT JOIN seat s ON s.room_id=rm.id AND s.deleted_at IS NULL AND s.status='AVAILABLE' AND rm.status='OPEN'
                 AND EXISTS (SELECT 1 FROM opening_rule o WHERE o.room_id=rm.id AND o.weekday=?
                     AND o.valid_from<=? AND (o.valid_until IS NULL OR o.valid_until>?)
                     AND o.start_time<=? AND o.end_time>?)
             LEFT JOIN reservation r ON r.seat_id=s.id AND r.status='IN_USE' AND r.start_at<=? AND r.end_at>?
+            WHERE rm.deleted_at IS NULL
             GROUP BY rm.id,rm.name ORDER BY rm.id
             """,(rs,i)->new RoomUsage(rs.getLong(1),rs.getString(2),rs.getLong(3),rs.getLong(4),
                     rs.getLong(3)==0 ? null : (double)rs.getLong(4)/rs.getLong(3)),

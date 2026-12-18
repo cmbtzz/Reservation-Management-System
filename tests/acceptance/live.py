@@ -43,6 +43,16 @@ def login(account):
     return ok(call("POST", "/auth/login", json={"account": account, "password": PASSWORD}))["token"]
 
 
+def door_code(admin, room):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        data = ok(call("GET", f"/admin/rooms/{room}/door-code", admin))
+        if data["status"] == "ACTIVE":
+            return data["code"]
+        time.sleep(.25)
+    raise AssertionError("No automatic code for room " + str(room))
+
+
 def burst(label, count, operation, target, allowed=(200,)):
     gate = threading.Barrier(count)
     def execute(i):
@@ -103,8 +113,8 @@ def main():
     # Independent students and seats with check-in windows open now.
     values = ",".join(f"({30000+i},'P-CI-{i}',{20000+i},{10058+i},NOW()-INTERVAL 1 MINUTE,NOW()+INTERVAL 1 HOUR,NOW()+INTERVAL 14 MINUTE,'PENDING')" for i in range(100))
     sql("INSERT INTO reservation(id,reservation_no,user_id,seat_id,start_at,end_at,checkin_deadline,status) VALUES "+values)
-    ok(call("PUT","/admin/rooms/9000/check-in-code",admin,json={"code":"461209"}))
-    burst("check-in",100,lambda i:call("POST",f"/reservations/{30000+i}/check-in",tokens[i],json={"code":"461209"}),2)
+    code = door_code(admin, 9000)
+    burst("check-in",100,lambda i:call("POST",f"/reservations/{30000+i}/check-in",tokens[i],json={"code":code}),2)
     print("PASS", flush=True)
 
 

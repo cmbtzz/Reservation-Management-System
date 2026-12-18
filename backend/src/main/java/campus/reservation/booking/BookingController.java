@@ -10,6 +10,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -32,6 +33,10 @@ class BookingController {
     ApiResponse<?> rooms(@RequestParam(required=false) Long buildingId,
             @RequestParam(required=false) OffsetDateTime startAt,@RequestParam(required=false) OffsetDateTime endAt){
         return ok(bookings.rooms(buildingId,startAt==null && endAt==null ? null : Bookings.Slot.of(startAt,endAt)));
+    }
+    @GetMapping("/rooms/schedule")
+    ApiResponse<?> schedule(@RequestParam LocalDate date) {
+        return ok(bookings.schedule(date));
     }
     @GetMapping("/rooms/{id}/seats")
     ApiResponse<?> seats(@PathVariable long id,@RequestParam OffsetDateTime startAt,@RequestParam OffsetDateTime endAt,
@@ -63,6 +68,13 @@ class BookingController {
     ApiResponse<?> seat(@Valid @RequestBody Venues.Seat x){return ok(venues.seat(null,x));}
     @PutMapping("/admin/seats/{id}")
     ApiResponse<?> seat(@PathVariable long id,@Valid @RequestBody Venues.Seat x){return ok(venues.seat(id,x));}
+    @DeleteMapping("/admin/buildings/{id}")
+    ApiResponse<?> deleteBuilding(@PathVariable long id){venues.deleteBuilding(id);return ok(Map.of());}
+    @DeleteMapping("/admin/rooms/{id}")
+    ApiResponse<?> deleteRoom(@PathVariable long id){venues.deleteRoom(id);return ok(Map.of());}
+    @DeleteMapping("/admin/seats/{id}")
+    ApiResponse<?> deleteSeat(@PathVariable long id){venues.deleteSeat(id);return ok(Map.of());}
+
     record Rules(@NotEmpty @Size(max=100) @JsonFormat(with=JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
                  List<@NotNull @Valid Rule> rules) {
         @JsonCreator(mode=JsonCreator.Mode.DELEGATING)

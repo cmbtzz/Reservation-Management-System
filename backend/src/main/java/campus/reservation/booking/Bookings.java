@@ -48,26 +48,30 @@ public class Bookings implements IReservationState {
     private boolean opens(long room,Slot t) {
         return db.queryForObject("""
             SELECT COUNT(*) FROM opening_rule g JOIN study_room r ON r.id=g.room_id
-            WHERE r.id=? AND r.status='OPEN' AND g.weekday=? AND g.valid_from<=?
+            WHERE r.id=? AND r.deleted_at IS NULL AND r.status='OPEN' AND g.weekday=? AND g.valid_from<=?
             AND (g.valid_until IS NULL OR g.valid_until>?) AND g.start_time<=? AND g.end_time>=?
             """,Integer.class,room,t.start.getDayOfWeek().getValue(),t.start.toLocalDate(),t.start.toLocalDate(),t.start.toLocalTime(),t.end.toLocalTime())>0;
     }
     static final String ROOMS="""
         SELECT r.id,r.name,r.building_id AS buildingId,b.name AS buildingName,r.status,r.floor,r.location,
-        (SELECT COUNT(*) FROM seat s WHERE s.room_id=r.id) AS capacity
+        (SELECT COUNT(*) FROM seat s WHERE s.room_id=r.id AND s.deleted_at IS NULL) AS capacity
         FROM study_room r JOIN building b ON b.id=r.building_id
+        WHERE r.deleted_at IS NULL AND b.deleted_at IS NULL
         """;
 
     @Transactional(readOnly=true)
     public List<Map<String,Object>> rooms(Long building,Slot t) {
         identity.currentActor();
-        var rooms=db.queryForList(ROOMS+" WHERE (? IS NULL OR r.building_id=?) ORDER BY r.building_id,r.id",building,building);
+        return roomsOn(building,t==null ? LocalDate.now(clock) : t.start.toLocalDate(),t);
+    }
+
+    private List<Map<String,Object>> roomsOn(Long building,LocalDate date,Slot t) {
+        var rooms=db.queryForList(ROOMS+" AND (? IS NULL OR r.building_id=?) ORDER BY r.building_id,r.id",building,building);
         if(rooms.isEmpty()) return rooms;
-        var date=t==null ? LocalDate.now(clock) : t.start.toLocalDate();
         var hours=db.queryForList("""
             SELECT g.room_id AS roomId,g.start_time AS startTime,g.end_time AS endTime
             FROM opening_rule g JOIN study_room r ON r.id=g.room_id
-            WHERE (? IS NULL OR r.building_id=?) AND g.weekday=? AND g.valid_from<=?
+            WHERE r.deleted_at IS NULL AND (? IS NULL OR r.building_id=?) AND g.weekday=? AND g.valid_from<=?
             AND (g.valid_until IS NULL OR g.valid_until>?) ORDER BY g.room_id,g.start_time
             """,building,building,date.getDayOfWeek().getValue(),date,date);
         Map<Long,List<Map<String,Object>>> byRoom=new HashMap<>();
@@ -81,15 +85,46 @@ public class Bookings implements IReservationState {
         }
         return rooms;
     }
+
+    // The public seat schedule exposes intervals and ownership, never another student's identity.
+    record Occupancy(LocalTime start, LocalTime end, boolean mine) {}
+
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> schedule(LocalDate date) {
+        var student=actor(Role.STUDENT);
+        var today=LocalDate.now(clock);
+        if (date.isBefore(today) || date.isAfter(today.plusDays(7))) throw bad("请选择今天至第七天的日期");
+        var rooms=roomsOn(null,date,null);
+        Map<Long,List<Occupancy>> occupied=new HashMap<>();
+        db.query("""
+            SELECT seat_id,start_at,end_at,user_id=? FROM reservation
+            WHERE status IN ('PENDING','IN_USE') AND start_at>=? AND start_at<?
+            ORDER BY seat_id,start_at
+            """, rs -> {
+                occupied.computeIfAbsent(rs.getLong(1),k->new ArrayList<>()).add(new Occupancy(
+                    rs.getObject(2,LocalDateTime.class).toLocalTime(),
+                    rs.getObject(3,LocalDateTime.class).toLocalTime(),rs.getBoolean(4)));
+            },student.userId(),date.atStartOfDay(),date.plusDays(1).atStartOfDay());
+        var seats=attributes.decode(db.queryForList("""
+            SELECT id,room_id AS roomId,seat_no AS seatNo,attributes,status FROM seat WHERE deleted_at IS NULL ORDER BY room_id,seat_no
+            """));
+        Map<Long,List<Map<String,Object>>> byRoom=new HashMap<>();
+        for (var seat:seats) {
+            seat.put("occupied",occupied.getOrDefault(((Number)seat.get("id")).longValue(),List.of()));
+            byRoom.computeIfAbsent(((Number)seat.get("roomId")).longValue(),k->new ArrayList<>()).add(seat);
+        }
+        for (var room:rooms) room.put("seats",byRoom.getOrDefault(((Number)room.get("id")).longValue(),List.of()));
+        return rooms;
+    }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> seats(long room,Slot t,List<String> tags) {
         identity.currentActor();
-        if(db.queryForObject("SELECT COUNT(*) FROM study_room WHERE id=?",Integer.class,room)==0) throw missing();
+        if(db.queryForObject("SELECT COUNT(*) FROM study_room WHERE id=? AND deleted_at IS NULL",Integer.class,room)==0) throw missing();
         return attributes.decode(db.queryForList("""
             SELECT s.id,s.seat_no AS seatNo,s.attributes,CASE WHEN s.status='MAINTENANCE' THEN 'MAINTENANCE'
             WHEN ?=0 THEN 'CLOSED' WHEN EXISTS(SELECT 1 FROM reservation r WHERE r.seat_id=s.id
             AND r.status IN ('PENDING','IN_USE') AND r.start_at<? AND r.end_at>?) THEN 'OCCUPIED'
-            ELSE 'AVAILABLE' END AS status FROM seat s WHERE room_id=?
+            ELSE 'AVAILABLE' END AS status FROM seat s WHERE room_id=? AND s.deleted_at IS NULL
             AND (? OR JSON_CONTAINS(s.attributes,?)) ORDER BY seat_no
             """,opens(room,t),t.end,t.start,room,tags.isEmpty(),attributes.encode(tags)));
     }
@@ -98,7 +133,7 @@ public class Bookings implements IReservationState {
         Actor a=actor(Role.STUDENT);
         var status=db.queryForObject("SELECT status FROM user_account WHERE id=? FOR UPDATE",String.class,a.userId());
         if(!"ACTIVE".equals(status)) throw new BusinessException(HttpStatus.FORBIDDEN,"ACCOUNT_DISABLED","账号已停用，请联系管理员");
-        var locked=db.queryForList("SELECT room_id,status FROM seat WHERE id=? FOR UPDATE",seat);
+        var locked=db.queryForList("SELECT room_id,status FROM seat WHERE id=? AND deleted_at IS NULL FOR UPDATE",seat);
         if(locked.isEmpty()) throw missing();
         if(t.start.isBefore(LocalDateTime.now(clock))) throw bad("预约开始时间已过，请重新选择");
         var s=locked.get(0);
