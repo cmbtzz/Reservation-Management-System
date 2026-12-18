@@ -34,17 +34,54 @@ function editSeat(id:number){
 }
 function clear(){error.value='';msg.value='';conflicts.value=[]}
 watch(tab,clear)
+const selection=computed(()=>{
+  if(tab.value==='楼栋'){
+    const b=data.value.buildings.find(b=>b.id===building.id)
+    return b && {path:'buildings',id:b.id,label:b.name}
+  }
+  if(tab.value==='自习室'){
+    const r=data.value.rooms.find(r=>r.id===room.id)
+    return r && {path:'rooms',id:r.id,label:roomLabel(r)}
+  }
+  if(tab.value==='座位'){
+    const s=seats.value.find(s=>s.id===seat.id)
+    return s && target.value && {path:'seats',id:s.id,label:roomLabel(target.value)+' · '+s.seatNo}
+  }
+})
+watch([()=>building.id,()=>room.id,()=>seat.id,roomId],()=>{if(!busy.value)clear()})
 watch([weekday,date,roomId],resetPeriods)
 watch(roomId,()=>editSeat(0))
 async function reload(){
   data.value=await api<Inventory>('admin/venues')
-  roomId.value ||= data.value.rooms[0]?.id||0
-  room.buildingId ||= data.value.buildings[0]?.id||0
+  if(!target.value) roomId.value=data.value.rooms[0]?.id??0
+  if(!data.value.buildings.some(b=>b.id===building.id)) Object.assign(building,{id:0,name:''})
+  if(!data.value.rooms.some(r=>r.id===room.id)){
+    room.id=0
+    editRoom()
+  }else if(!data.value.buildings.some(b=>b.id===room.buildingId)) editRoom()
+  if(!seats.value.some(s=>s.id===seat.id)) editSeat(0)
   resetPeriods()
 }
 async function load(){
   busy.value=true;clear()
   try{await reload()}catch(e){error.value=errorText(e)}finally{busy.value=false}
+}
+function showError(e:unknown){
+  if(e instanceof ApiError&&e.code==='ACTIVE_RESERVATIONS'){
+    conflicts.value=(e.data as {affectedReservations:Conflict[]})?.affectedReservations??[]
+  }
+  error.value=conflicts.value.length?'存在有效预约，请先处理下方预约。':errorText(e)
+}
+async function removeSelected(){
+  const item=selection.value
+  if(!item||busy.value)return
+  if(!confirm('确定删除'+tab.value+'「'+item.label+'」吗？删除后将从场地列表移除，历史预约仍会保留。'))return
+  clear();busy.value=true
+  try{
+    await api('admin/'+item.path+'/'+item.id,{method:'DELETE'})
+    msg.value='已删除'+tab.value+'「'+item.label+'」'
+    await reload()
+  }catch(e){showError(e)}finally{busy.value=false}
 }
 async function submit(){
   clear();busy.value=true
@@ -67,12 +104,7 @@ async function submit(){
     }
     msg.value='已保存'+tab.value
     await reload()
-  }catch(e){
-    if(e instanceof ApiError&&e.code==='ACTIVE_RESERVATIONS'){
-      conflicts.value=(e.data as {affectedReservations:Conflict[]})?.affectedReservations??[]
-    }
-    error.value=conflicts.value.length?'存在有效预约，变更未保存。请调整规则或维护时间。':errorText(e)
-  }finally{busy.value=false}
+  }catch(e){showError(e)}finally{busy.value=false}
 }
 const week='一二三四五六日'
 onMounted(load)
@@ -123,6 +155,8 @@ onMounted(load)
       <p v-if="tab==='自习室'&&!room.buildingId" class="notice">请先新增楼栋。</p>
       <p v-if="['座位','开放规则'].includes(tab)&&!roomId" class="notice">请先新增自习室。</p>
       <button class="primary" :disabled="busy||(tab==='自习室'&&!room.buildingId)||(['座位','开放规则'].includes(tab)&&!roomId)">保存{{tab}}</button>
+      <button v-if="selection" class="danger" type="button" :disabled="busy" @click="removeSelected">删除{{tab}}</button>
+      <small v-else-if="tab!=='开放规则'" class="muted">选择已有{{tab}}后可编辑或删除。</small>
     </form>
     <section class="panel stack" :inert="busy">
       <template v-if="tab==='开放规则'">
@@ -140,7 +174,10 @@ onMounted(load)
         <p v-if="!data.rooms.length" class="muted">依次添加楼栋、自习室和座位，再设置开放规则。</p>
         <div v-for="r in data.rooms" :key="r.id" class="line">
           <h3>{{roomLabel(r)}}</h3><p class="muted">{{r.status==='OPEN'?'开放':'闭馆'}} · {{r.capacity}} 座　{{r.location}}</p>
-          <button type="button" @click="roomId=r.id;tab='座位'">管理座位</button>
+          <div class="actions">
+            <button type="button" @click="roomId=r.id;tab='座位'">管理座位</button>
+            <button type="button" @click="room.id=r.id;editRoom();tab='自习室'">编辑自习室</button>
+          </div>
         </div>
       </template>
     </section>

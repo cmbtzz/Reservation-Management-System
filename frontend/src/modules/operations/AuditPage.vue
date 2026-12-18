@@ -6,7 +6,7 @@ import {stamp} from '../../model'
 interface Entry {id:number;action:string;operatorId:number|null;targetType:string;targetId:number;reason:string;result:string;createdAt:string;traceId:string}
 const route=useRoute()
 const types:Record<string,string>={reservation:'预约',building:'楼栋',study_room:'自习室',room:'房间签到码',seat:'座位',violation:'违约'}
-const actions:Record<string,string>={SAVE:'保存场地',OPENING_RULE:'设置开放规则',SET_CODE:'设置签到码',ISSUE_DOOR_CODE:'自动签发签到码',CREATE:'创建预约',CANCEL:'取消预约',CHECK_IN:'现场签到',MANUAL_CHECK_IN:'人工签到',CHECK_OUT:'签退',APPEAL:'申诉',CONFIRM:'确认违约',KEEP:'维持认定',REVOKE:'撤销违约',SUPPLEMENT:'退回补充',RETURN_FOR_INFO:'退回补充'}
+const actions:Record<string,string>={SAVE:'保存场地',DELETE:'删除场地',OPENING_RULE:'设置开放规则',SET_CODE:'设置签到码',ISSUE_DOOR_CODE:'自动签发签到码',CREATE:'创建预约',CANCEL:'取消预约',CHECK_IN:'现场签到',MANUAL_CHECK_IN:'人工签到',CHECK_OUT:'签退',APPEAL:'申诉',CONFIRM:'确认违约',KEEP:'维持认定',REVOKE:'撤销违约',SUPPLEMENT:'退回补充',RETURN_FOR_INFO:'退回补充'}
 const targetType=ref(String(route.query.targetType||'')),targetId=ref(String(route.query.targetId||'')),operatorId=ref('')
 const page=ref(1),logs=ref<Entry[]>([]),busy=ref(false),error=ref('')
 let query=new URLSearchParams()

@@ -49,7 +49,7 @@ onMounted(load)
       <div v-if="!report.rooms.length" class="empty">还没有自习室，请先添加楼栋和房间。</div>
       <div v-for="r in report.rooms" class="line stack" :key="r.roomId">
         <div class="between"><h3>{{r.roomName}}</h3><span>{{r.inUse}} / {{r.openSeats}} 座 · {{r.openSeats?percent(r.utilization):'当前无开放座位'}}</span>
-          <RouterLink :to="'/admin/check-in?roomId='+r.roomId">设置签到码</RouterLink></div>
+          <RouterLink :to="'/admin/rooms/'+r.roomId+'/door-code'">打开门口签到屏</RouterLink></div>
         <div class="track"><i :style="{width:percent(r.utilization??0)}"></i></div>
       </div>
     </section>

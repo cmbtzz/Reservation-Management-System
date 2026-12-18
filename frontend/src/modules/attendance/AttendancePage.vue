@@ -6,8 +6,8 @@ import {type Room,type Booking,stamp,time,roomLabel,bookingLabels,useNow} from '
 const {admin}=defineProps<{admin:boolean}>()
 const route=useRoute(),now=useNow()
 const rooms=ref<Room[]>([]),records=ref<Booking[]>([]),room=ref(0),reservation=ref(Number(route.query.id)||0)
-const code=ref(''),reason=ref(''),scheduled=ref(''),message=ref(''),error=ref(''),busy=ref(false)
-const validFrom=ref(''),validUntil=ref(''),loading=ref(true)
+const code=ref(''),reason=ref(''),message=ref(''),error=ref(''),busy=ref(false)
+const loading=ref(true)
 const selected=computed(()=>records.value.find(b=>b.id===reservation.value))
 const windowState=computed(()=>{
   const b=selected.value
@@ -60,19 +60,6 @@ async function load(next=1,refresh=true){
   }catch(e){error.value=errorText(e)}finally{loading.value=false}
 }
 watch(reservation,()=>{reason.value='';if(!admin)code.value=''})
-watch(room,()=>{validFrom.value='';validUntil.value='';code.value=''})
-async function issue(){
-  busy.value=true;message.value='';error.value=''
-  try{
-    const start=scheduled.value?scheduled.value+':00+08:00':undefined
-    if(start&&Date.parse(start)<=Date.now())throw Error('请选择未来的生效时间，或留空立即启用。')
-    const range=await save<{validFrom:string;validUntil:string}>('admin/rooms/'+room.value+'/check-in-code',{
-      code:code.value,validFrom:start,validUntil:start?new Date(Date.parse(start)+300000).toISOString():undefined
-    },'PUT')
-    validFrom.value=range.validFrom;validUntil.value=range.validUntil
-    message.value='签到码已设置';code.value='';scheduled.value=''
-  }catch(e){error.value=errorText(e)}finally{busy.value=false}
-}
 async function submit(){
   const b=selected.value
   if(!b||busy.value)return
@@ -92,6 +79,14 @@ onMounted(()=>load())
   <p v-if="error" role="alert">{{error}}</p>
   <p role="status">{{loading?'正在读取预约…':message}}</p>
   <div class="columns">
+    <section v-if="admin" class="panel stack">
+      <h2>门口签到屏</h2>
+      <label>自习室<select v-model="room" :disabled="loading">
+        <option v-for="r in rooms" :value="r.id" :key="r.id">{{roomLabel(r)}}</option>
+      </select></label>
+      <p class="muted">预约开始后，系统自动生成六位签到码，每五分钟更新。没有待签到的学生时，屏幕显示等待提示。</p>
+      <RouterLink v-if="room" class="btn primary" :to="'/admin/rooms/'+room+'/door-code'">打开门口签到屏</RouterLink>
+    </section>
     <section class="panel stack">
       <div class="between"><h2>{{admin?'人工核验':'现场履约'}}</h2><button @click="load(page,false)" :disabled="busy||loading">刷新列表</button></div>
       <form v-if="admin" class="stack" @submit.prevent="findRecords()">
@@ -125,20 +120,7 @@ onMounted(()=>load())
       <p v-else-if="!loading" class="muted">暂无可操作的预约。</p>
       <RouterLink :to="admin?'/admin/reservations':'/reservations'">查看预约记录 →</RouterLink>
     </section>
-    <form v-if="admin" class="panel stack" @submit.prevent="issue">
-      <div class="between">
-        <h2>房间签到码</h2>
-        <RouterLink v-if="room" class="btn" :to="'/admin/rooms/'+room+'/door-code'">打开门口签到屏</RouterLink>
-      </div>
-      <label>自习室<select v-model="room" :disabled="busy" required><option v-for="r in rooms" :value="r.id" :key="r.id">{{roomLabel(r)}}</option></select></label>
-      <p class="muted">门口签到屏在本房间有可签到的预约时自动发码。</p>
-      <label>六位签到码<input v-model="code" pattern="[0-9]{6}" maxlength="6" inputmode="numeric" required autocomplete="off"></label>
-      <label>生效时间（留空立即生效）<input v-model="scheduled" type="datetime-local"></label>
-      <p class="muted">每个签到码有效 5 分钟，同一房间的有效期不可重叠。请在提交前记下签到码。</p>
-      <button class="primary" :disabled="busy||!room">设置签到码</button>
-      <p v-if="validUntil" class="notice">{{now<Date.parse(validFrom)?'待生效':now<Date.parse(validUntil)?'生效中':'已失效'}} · {{stamp(validFrom,true)}} 至 {{stamp(validUntil,true)}}</p>
-    </form>
-    <section v-else class="panel stack"><h2>签到须知</h2><p>到场后输入房间内的六位签到码。预约开始后 15 分钟内有效，短时预约须在结束前签到。</p>
+    <section v-if="!admin" class="panel stack"><h2>签到须知</h2><p>到场后输入房间内的六位签到码。预约开始后 15 分钟内有效，短时预约须在结束前签到。</p>
       <p>遇到网络或签到码问题，请在截止前联系现场管理员核验。提前签退将立即释放座位。</p></section>
   </div>
 </template>

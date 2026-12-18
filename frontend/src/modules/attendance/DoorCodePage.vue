@@ -5,7 +5,7 @@ import {api, ApiError, errorText} from '../../api'
 import {roomLabel, type Room, useNow} from '../../model'
 
 interface DoorCode {
-  status: 'WAITING' | 'MANUAL' | 'ACTIVE'
+  status: 'WAITING' | 'ACTIVE'
   code: string | null
   validUntil: string | null
   serverTime: string
@@ -28,7 +28,7 @@ async function refresh() {
   const requestedAt=Date.now()
   try {
     const result=await api<DoorCode>('admin/rooms/'+id+'/door-code',{
-      method:'POST', signal:AbortSignal.timeout(5000), cache:'no-store'
+      signal:AbortSignal.timeout(5000), cache:'no-store'
     })
     if(stopped) return
     state.value=result.status
@@ -88,9 +88,8 @@ onUnmounted(()=>{
         <p>请在「签到签退」输入这六位数字。</p>
         <p aria-live="off">当前码还有 {{remaining}} 秒失效</p>
       </template>
-      <p v-else-if="state==='MANUAL'">该房间已安排手动签到码，请向现场管理员获取。</p>
       <p v-else-if="state==='ACTIVE'">正在更新签到码…</p>
-      <p v-else>等待预约开始。房间有可签到的预约时，这里会自动显示数字码。</p>
+      <p v-else>当前无人待签到。预约开始后，这里会自动显示签到码。</p>
       <p v-if="fullscreenError" role="status">{{fullscreenError}}</p>
     </section>
   </main>

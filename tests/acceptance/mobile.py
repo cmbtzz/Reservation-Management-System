@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timedelta
 from uuid import uuid4
 from playwright.sync_api import sync_playwright, expect
-from live import call, ok, login, sql, PASSWORD, TZ
+from live import call, ok, login, sql, PASSWORD, TZ, door_code
 
 
 def main():
@@ -24,7 +24,11 @@ def main():
         page.get_by_role("button", name="登录",exact=True).click()
         page.wait_for_url("**/me")
         page.goto(origin+"/seats")
-        page.get_by_label("自习室").select_option(str(room))
+        expect(page.locator(".time-track").first).to_be_visible()
+        page.get_by_role("combobox",name="自习室",exact=True).select_option(str(room))
+        page.get_by_role("button",name="清空条件").click()
+        expect(page.get_by_role("combobox",name="自习室",exact=True)).to_have_value("0")
+        page.get_by_role("combobox",name="自习室",exact=True).select_option(str(room))
         page.get_by_label("日期").fill(tomorrow.isoformat())
         page.get_by_label("开始").fill("16:30")
         page.get_by_label("结束").fill("17:30")
@@ -37,9 +41,9 @@ def main():
         rid=sql(f"SELECT MAX(id) FROM reservation WHERE user_id={int(user)} AND status='PENDING'")
         # Move the test reservation into its arrival window instead of making the browser wait overnight.
         sql(f"UPDATE reservation SET start_at=UTC_TIMESTAMP()+INTERVAL 8 HOUR-INTERVAL 1 MINUTE,end_at=UTC_TIMESTAMP()+INTERVAL 9 HOUR,checkin_deadline=UTC_TIMESTAMP()+INTERVAL 8 HOUR+INTERVAL 14 MINUTE WHERE id={int(rid)}")
-        ok(call("PUT",f"/admin/rooms/{room}/check-in-code",login("demo.admin"),json={"code":"561802"}))
+        code = door_code(login("demo.admin"), room)
         page.locator(f'a[href="/check-in?id={rid}"]').first.click()
-        page.get_by_label("现场签到码").fill("561802")
+        page.get_by_label("现场签到码").fill(code)
         page.get_by_role("button",name="签到",exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("签到成功")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
