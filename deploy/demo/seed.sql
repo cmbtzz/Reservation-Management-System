@@ -6,7 +6,7 @@ INSERT INTO user_account(account,password_hash,name,role) VALUES
  ('demo.peer','$2b$10$53RJ4egUk3sH3bVVtX3w5.qTOG.Ldf7uNI.mM2Xrd/dWEyQ0.uZUe','第二位学生','STUDENT');
 SET @student_id = (SELECT id FROM user_account WHERE account='demo.student');
 SET @peer_id = (SELECT id FROM user_account WHERE account='demo.peer');
-INSERT INTO building VALUES (1,'图书馆');
+INSERT INTO building(id,name) VALUES (1,'图书馆');
 INSERT INTO study_room(id,building_id,name,floor) VALUES (1,1,'第一自习室','1F');
 INSERT INTO seat(id,room_id,seat_no) VALUES (1,1,'A01'),(2,1,'A02');
 INSERT INTO seat_availability_period(seat_id,available_from) VALUES (1,'2026-10-01'),(2,'2026-10-01');

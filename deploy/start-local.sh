@@ -31,24 +31,31 @@ run_mysql() {
   docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -N -B -u"$MYSQL_USER" "$MYSQL_DATABASE"'
 }
 
-role=$(run_mysql <<< "SELECT role FROM user_account WHERE account='admin';")
-case "$role" in
-  ADMIN) echo "管理员 admin 已存在，保留原密码和状态。"; exit 0 ;;
-  "") ;;
-  *) echo "账号 admin 已被非管理员占用，未修改该账号。" >&2; exit 1 ;;
-esac
+init_admin() {
+  local role hash
+  role=$(run_mysql <<< "SELECT role FROM user_account WHERE account='admin';")
+  case "$role" in
+    ADMIN) echo "管理员 admin 已存在，保留原密码和状态。"; return 0 ;;
+    "") ;;
+    *) echo "账号 admin 已被非管理员占用，未修改该账号。" >&2; exit 1 ;;
+  esac
 
-hash=${RMS_ADMIN_PASSWORD_HASH:-}
-if [[ -z $hash && -f deploy/admin.bcrypt ]]; then
-  hash=$(<deploy/admin.bcrypt)
-  hash=${hash%$'\r'}
-fi
-if [[ ! $hash =~ ^[$]2[aby][$](0[4-9]|[12][0-9]|3[01])[$][./A-Za-z0-9]{53}$ ]]; then
-  echo "缺少有效的管理员 BCrypt 哈希。请配置 deploy/admin.bcrypt 或导出 RMS_ADMIN_PASSWORD_HASH 后重试。" >&2
-  exit 1
-fi
-{
-  printf "SET @rms_admin_password_hash = '%s';\n" "$hash"
-  cat deploy/init-admin.sql
-} | run_mysql
-echo "已创建管理员 admin。"
+  hash=${RMS_ADMIN_PASSWORD_HASH:-}
+  if [[ -z $hash && -f deploy/admin.bcrypt ]]; then
+    hash=$(<deploy/admin.bcrypt)
+    hash=${hash%$'\r'}
+  fi
+  if [[ ! $hash =~ ^[$]2[aby][$](0[4-9]|[12][0-9]|3[01])[$][./A-Za-z0-9]{53}$ ]]; then
+    echo "缺少有效的管理员 BCrypt 哈希。请配置 deploy/admin.bcrypt 或导出 RMS_ADMIN_PASSWORD_HASH 后重试。" >&2
+    exit 1
+  fi
+  {
+    printf "SET @rms_admin_password_hash = '%s';\n" "$hash"
+    cat deploy/init-admin.sql
+  } | run_mysql
+  echo "已创建管理员 admin。"
+}
+
+init_admin
+run_mysql < deploy/init-venues.sql
+run_mysql < deploy/init-demo.sql
